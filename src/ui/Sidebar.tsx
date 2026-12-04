@@ -1,0 +1,230 @@
+import { useMemo, useState } from 'react';
+import { useStore, isSelected } from '../state/store';
+import { buildingCost } from '../rules/costs';
+import { formatD, formatNum } from './format';
+import { categoryColor, categoryLabel } from './colors';
+import { findFreeSpot, instantiateTemplate } from '../state/operations';
+import { newId } from '../domain/defaults';
+import { BUILDING_STATUSES } from '../domain/types';
+
+export function Sidebar() {
+  const { project: p, selection, select, update, notify } = useStore();
+  const [query, setQuery] = useState('');
+  const [cat, setCat] = useState('');
+  const [phase, setPhase] = useState('');
+  const [status, setStatus] = useState('');
+  const categories = useMemo(() => Array.from(new Set(p.buildings.map((b) => b.category))), [p.buildings]);
+  const filtered = p.buildings.filter(
+    (b) =>
+      (!query || b.name.toLowerCase().includes(query.toLowerCase())) &&
+      (!cat || b.category === cat) &&
+      (!phase || b.phase === phase) &&
+      (!status || b.status === status),
+  );
+  const firstPhase = p.phases[0]?.name ?? 'Kastell';
+  const center = { x: Math.round(p.site.width / 2), y: Math.round(p.site.depth / 2) };
+
+  const placeTemplate = (tplId: string) => {
+    const tpl = p.templates.find((t) => t.id === tplId)!;
+    // Vorschlag: zuerst im Kastell, sonst in der Vicus-Reserve suchen
+    const reserve = p.zones.find((z) => z.kind === 'reserve');
+    const size = { width: tpl.width, depth: tpl.depth };
+    const spot =
+      findFreeSpot(p, size, { x: 0, y: 0, width: p.site.width, depth: p.site.depth }) ??
+      (reserve ? findFreeSpot(p, size, reserve) : null);
+    const id = newId('building');
+    update((d) => void instantiateTemplate(d, tplId, spot ?? undefined, {}, id));
+    {
+      select({ kind: 'building', id });
+      notify(`${tpl.name} platziert${spot ? '' : ' (kein freier Platz gefunden – bitte verschieben)'}.`);
+    }
+  };
+
+  return (
+    <aside className="sidebar" aria-label="Gebäudekatalog und Werkzeuge">
+      <div className="panel-title">Gebäude ({p.buildings.length})</div>
+      <input
+        className="search"
+        placeholder="Suchen …"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        aria-label="Gebäude suchen"
+        data-testid="catalog-search"
+      />
+      <div className="filters">
+        <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter Kategorie">
+          <option value="">alle Typen</option>
+          {categories.map((c) => (
+            <option key={c} value={c}>{categoryLabel(c)}</option>
+          ))}
+        </select>
+        <select value={phase} onChange={(e) => setPhase(e.target.value)} aria-label="Filter Bauphase">
+          <option value="">alle Phasen</option>
+          {p.phases.map((ph) => (
+            <option key={ph.id} value={ph.name}>{ph.name}</option>
+          ))}
+        </select>
+        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter Status">
+          <option value="">alle Status</option>
+          {BUILDING_STATUSES.map((s) => (
+            <option key={s} value={s}>{s}</option>
+          ))}
+        </select>
+      </div>
+      <ul className="catalog" data-testid="catalog-list">
+        {filtered.map((b) => (
+          <li key={b.id}>
+            <button
+              className={`catalog-item ${isSelected(selection, 'building', b.id) ? 'selected' : ''} ${b.status}`}
+              onClick={(e) =>
+                select(
+                  e.shiftKey
+                    ? isSelected(selection, 'building', b.id)
+                      ? selection.filter((x) => x.id !== b.id)
+                      : [...selection, { kind: 'building', id: b.id }]
+                    : { kind: 'building', id: b.id },
+                )
+              }
+            >
+              <span className="swatch" style={{ background: categoryColor(b.category) }} />
+              <span className="ci-name">{b.name}</span>
+              <span className="ci-cost">{formatD(buildingCost(b, p.rules, p.variants).totalD)}</span>
+            </button>
+          </li>
+        ))}
+        {filtered.length === 0 && <li className="muted">Keine Treffer.</li>}
+      </ul>
+
+      <details className="section" open>
+        <summary>Vorlagen ({p.templates.length})</summary>
+        <p className="muted small">Vorlagen kosten nichts, bis sie platziert werden.</p>
+        <ul className="templates">
+          {p.templates.map((t) => (
+            <li key={t.id}>
+              <span title={t.note}>{t.name}</span>
+              <span className="muted small">{formatNum(t.width * t.depth)} RS</span>
+              <button onClick={() => placeTemplate(t.id)} title="Instanz platzieren (neue ID)" data-testid={`place-${t.id}`}>
+                Platzieren
+              </button>
+            </li>
+          ))}
+        </ul>
+      </details>
+
+      <details className="section" open>
+        <summary>Werkzeuge</summary>
+        <div className="tools">
+          <button onClick={() => select({ kind: 'site', id: 'site' })}>Grundstück & Umfriedung</button>
+          <button
+            onClick={() => {
+              const id = newId('building');
+              update((d) => {
+                const spot = findFreeSpot(d as typeof p, { width: 10, depth: 6 }, { x: 0, y: 0, width: d.site.width, depth: d.site.depth }) ?? center;
+                d.buildings.push({
+                  id,
+                  name: 'Neues Gebäude',
+                  category: 'sonstiges',
+                  status: 'geplant',
+                  phase: firstPhase,
+                  ...spot,
+                  width: 10,
+                  depth: 6,
+                  rotation: 0,
+                  floors: [{ material: 'Fachwerk' }],
+                  fortified: false,
+                  unusual: false,
+                  furnitureFactor: d.rules.furnitureDefault,
+                  fireproofRoof: true,
+                  windows: [{ type: 'Holzladen', count: 6, areaEach: 1 }],
+                  basement: { area: 0, ground: 'normal' },
+                  hypocaustArea: 0,
+                  oriels: [],
+                  extrasD: 0,
+                  capacity: { soldiers: 0, weibel: 0, captains: 0 },
+                  note: '',
+                });
+              });
+              select({ kind: 'building', id });
+            }}
+            data-testid="add-building"
+          >
+            + Gebäude
+          </button>
+          <button
+            onClick={() => {
+              const id = newId('well');
+              update((d) => void d.infrastructure.wells.push({ id, name: `Brunnen ${d.infrastructure.wells.length + 1}`, ...center, priceS: d.rules.wellRangeS[1], terrainFactor: 1, kind: 'Brunnen', phase: firstPhase, status: 'geplant' }));
+              select({ kind: 'well', id });
+            }}
+          >
+            + Brunnen/Zisterne
+          </button>
+          <button
+            onClick={() => {
+              const id = newId('paving');
+              update((d) => void d.infrastructure.paving.push({ id, name: `Pflaster ${d.infrastructure.paving.length + 1}`, x: center.x - 5, y: center.y - 5, width: 10, depth: 10, phase: firstPhase, status: 'geplant' }));
+              select({ kind: 'paving', id });
+            }}
+          >
+            + Pflasterfläche
+          </button>
+          <button
+            onClick={() => {
+              const id = newId('cwall');
+              update((d) => void d.infrastructure.courtyardWalls.push({ id, name: `Hofmauer ${d.infrastructure.courtyardWalls.length + 1}`, points: [{ x: center.x - 10, y: center.y }, { x: center.x + 10, y: center.y }], phase: firstPhase, status: 'geplant' }));
+              select({ kind: 'cwall', id });
+            }}
+          >
+            + Hofmauer
+          </button>
+          <button
+            onClick={() => {
+              const id = newId('sewer');
+              update((d) => void d.infrastructure.sewerSegments.push({ id, name: `Kanal ${d.infrastructure.sewerSegments.length + 1}`, points: [{ x: center.x, y: center.y }, { x: center.x, y: center.y + 20 }], ground: 'normal', phase: firstPhase, status: 'geplant' }));
+              select({ kind: 'sewer', id });
+            }}
+          >
+            + Kanalstrecke
+          </button>
+          <button
+            onClick={() => {
+              const id = newId('parcel');
+              const reserve = p.zones.find((z) => z.kind === 'reserve');
+              const area = p.housingStandards.defaultParcelArea;
+              const w = 18;
+              const dpt = Math.max(1, Math.round((area / w) * 100) / 100);
+              const base = reserve ?? { x: 0, y: p.site.depth + 2, width: p.site.width, depth: 40 };
+              const existing = p.parcels.length;
+              const perRow = Math.max(1, Math.floor(base.width / (w + 2)));
+              const x = base.x + 1 + (existing % perRow) * (w + 2);
+              const y = base.y + 1 + Math.floor(existing / perRow) * (dpt + 2);
+              update((d) => void d.parcels.push({ id, name: `Parzelle ${existing + 1}`, x, y, width: w, depth: dpt, purchased: false, phase: d.phases[1]?.name ?? firstPhase }));
+              select({ kind: 'parcel', id });
+            }}
+            title="Vorschlag 180 Rechtschritt (Planungsannahme), in der Vicus-Reserve"
+          >
+            + Parzelle
+          </button>
+          <button
+            onClick={() => {
+              const id = newId('road');
+              update((d) => void d.roads.push({ id, name: 'Neuer Weg', x: center.x - 10, y: center.y, width: 20, depth: 3 }));
+              select({ kind: 'road', id });
+            }}
+          >
+            + Weg/Straße
+          </button>
+          <button
+            onClick={() => {
+              const id = newId('zone');
+              update((d) => void d.zones.push({ id, name: 'Neue Zone', x: center.x - 10, y: center.y - 10, width: 20, depth: 20, kind: 'zone', purchased: false }));
+              select({ kind: 'zone', id });
+            }}
+          >
+            + Zone/Reserve
+          </button>
+        </div>
+      </details>
+    </aside>
+  );
+}

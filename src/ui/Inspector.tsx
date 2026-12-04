@@ -1,0 +1,404 @@
+import { useStore, type SelectionItem } from '../state/store';
+import { BuildingEditor } from './BuildingEditor';
+import { CheckField, NumberField, Section, SelectField, TextField } from './controls';
+import { formatArea, formatD, formatLen, formatNum } from './format';
+import { BUILDING_STATUSES, GROUNDS, LAND_TYPES, ORIEL_TYPES, SIDES } from '../domain/types';
+import type { Draft } from 'immer';
+import type { Project } from '../domain/types';
+import { enclosureGeometry, polylineLength, rectArea, sideLength, footprintRect, intersection, unionArea } from '../geometry/geometry';
+import { enclosurePricePerStepS, gatehouseCostS, landPricePerAreaS, landSummary, sideLabel, sToD, isActive } from '../rules/costs';
+import { newId } from '../domain/defaults';
+import { IssueList } from './IssueList';
+
+export function Inspector() {
+  const { project: p, selection } = useStore();
+  if (selection.length === 0) return <Overview />;
+  if (selection.length > 1) return <MultiSelection items={selection} />;
+  const sel = selection[0];
+  switch (sel.kind) {
+    case 'building': {
+      const b = p.buildings.find((x) => x.id === sel.id);
+      return b ? <BuildingEditor key={b.id} b={b} /> : <Overview />;
+    }
+    case 'site':
+      return <SiteEditor />;
+    case 'gate':
+      return <GateEditor id={sel.id} />;
+    case 'well':
+      return <WellEditor id={sel.id} />;
+    case 'paving':
+      return <PavingEditor id={sel.id} />;
+    case 'cwall':
+    case 'sewer':
+      return <LineEditor id={sel.id} kind={sel.kind} />;
+    case 'parcel':
+      return <ParcelEditor id={sel.id} />;
+    case 'zone':
+      return <ZoneEditor id={sel.id} />;
+    case 'road':
+      return <RoadEditor id={sel.id} />;
+  }
+}
+
+function Overview() {
+  const { project: p, derived, select } = useStore();
+  const s = derived.summary;
+  const pop = derived.population;
+  const counts = { fehler: 0, warnung: 0, hinweis: 0 };
+  for (const i of derived.issues) counts[i.level]++;
+  return (
+    <div className="editor">
+      <h2>Projektübersicht</h2>
+      <table className="mini">
+        <tbody>
+          <tr><td>Gebäude ({p.buildings.filter((b) => isActive(b.status)).length} aktiv)</td><td>{formatD(s.buildingsD)}</td></tr>
+          <tr><td>Infrastruktur</td><td>{formatD(s.infrastructureD)}</td></tr>
+          <tr><td>Grundstück inkl. Nebenkosten</td><td>{formatD(s.landD)}</td></tr>
+          <tr className="sum"><td>Gesamt</td><td data-testid="overview-total">{formatD(s.totalD)}</td></tr>
+          <tr><td>Reserve ({formatNum(p.reserveFraction * 100)} %)</td><td>{formatD(s.reserveD)}</td></tr>
+          <tr className="sum"><td>Budget</td><td>{formatD(s.budgetD)}</td></tr>
+        </tbody>
+      </table>
+      <div className="kv">
+        <span>Truppe</span><span>{pop.troopsTotal} ({p.troops.soldiers} Söldner, {p.troops.weibel} Weibel, {p.troops.captains} Hauptleute)</span>
+        <span>Kasernenplätze</span><span>{pop.capacity.soldiers + pop.capacity.weibel} + {pop.capacity.captains} Dienstwohnungen</span>
+        <span>Familienstand</span><span>{p.familyStatusKnown ? 'erfasst' : 'unbekannt (nicht erfasst)'}</span>
+        <span>Prüfprotokoll</span><span>{counts.fehler} Fehler · {counts.warnung} Warnungen · {counts.hinweis} Hinweise</span>
+      </div>
+      <div className="btn-row">
+        <button onClick={() => select({ kind: 'site', id: 'site' })}>Grundstück & Umfriedung bearbeiten</button>
+      </div>
+      <p className="muted small">
+        Klicken Sie ein Objekt im Plan oder in der Gebäudeliste an, um es zu bearbeiten. Ziehen verschiebt, die Griffe
+        ändern die Größe. Mausrad zoomt, Ziehen auf freier Fläche verschiebt die Ansicht. Umschalt+Klick wählt mehrere.
+      </p>
+    </div>
+  );
+}
+
+function MultiSelection({ items }: { items: SelectionItem[] }) {
+  const { project: p, update, select } = useStore();
+  const buildingIds = items.filter((i) => i.kind === 'building').map((i) => i.id);
+  return (
+    <div className="editor">
+      <h2>{items.length} Objekte ausgewählt</h2>
+      <p className="muted">Gemeinsam verschieben per Drag oder Pfeiltasten.</p>
+      {buildingIds.length > 0 && (
+        <>
+          <SelectField
+            label="Status für alle Gebäude"
+            value={'' as string}
+            options={[{ value: '', label: '– wählen –' }, ...BUILDING_STATUSES.map((s) => ({ value: s, label: s }))]}
+            onChange={(v) => v && update((d) => { for (const b of d.buildings) if (buildingIds.includes(b.id)) b.status = v as typeof b.status; })}
+          />
+          <SelectField
+            label="Bauphase für alle Gebäude"
+            value={'' as string}
+            options={[{ value: '', label: '– wählen –' }, ...p.phases.map((ph) => ({ value: ph.name, label: ph.name }))]}
+            onChange={(v) => v && update((d) => { for (const b of d.buildings) if (buildingIds.includes(b.id)) b.phase = v; })}
+          />
+          <button className="danger" onClick={() => { update((d) => { d.buildings = d.buildings.filter((b) => !buildingIds.includes(b.id)); }); select(null); }}>
+            {buildingIds.length} Gebäude löschen
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function useUpd() {
+  const { update } = useStore();
+  return (key: string) => (recipe: (d: Draft<Project>) => void) => update(recipe, key);
+}
+
+export function SiteEditor() {
+  const { project: p, derived, update, select } = useStore();
+  const u = useUpd();
+  const land = landSummary(p);
+  const geo = enclosureGeometry(p.site, p.infrastructure.gates);
+  const enc = p.infrastructure.enclosure;
+  const [min, max] = p.rules.landRangeS[p.site.landType];
+  return (
+    <div className="editor" data-testid="site-editor">
+      <h2>Grundstück & Umfriedung</h2>
+      <Section title="Kastellgrundstück">
+        <div className="grid2">
+          <NumberField label="Breite" unit="Schritt" min={1} value={p.site.width} onChange={(v) => u('site-w')((d) => void (d.site.width = v))} testId="site-width" />
+          <NumberField label="Tiefe" unit="Schritt" min={1} value={p.site.depth} onChange={(v) => u('site-d')((d) => void (d.site.depth = v))} testId="site-depth" />
+        </div>
+        <div className="kv"><span>Fläche</span><span>{formatArea(land.siteArea)}</span></div>
+        <SelectField label="Lage (Bodenpreis)" value={p.site.landType} options={LAND_TYPES} onChange={(v) => u('site-lt')((d) => void (d.site.landType = v))} title="S. 121–124" testId="land-type" />
+        <NumberField label={`Preisposition in der Spanne ${min}–${max} S`} percent min={0} max={1} value={p.site.pricePosition} onChange={(v) => u('site-pp')((d) => void (d.site.pricePosition = v))} title="0 % = Minimum, 100 % = Maximum" />
+        <div className="kv"><span>Bodenpreis</span><span>{formatNum(landPricePerAreaS(p))} S/Rechtschritt</span></div>
+        <NumberField label="Zusätzlich erworbene Fläche (ohne Geometrie)" unit="Rechtschritt" min={0} value={p.site.additionalLandArea} onChange={(v) => u('site-add')((d) => void (d.site.additionalLandArea = v))} />
+        <NumberField label="Geschenke / Erwerbsnebenkosten" unit="D" min={0} value={p.site.acquisitionExtrasD} onChange={(v) => u('site-ex')((d) => void (d.site.acquisitionExtrasD = v))} title="In einer Baronie mindestens etwa in Höhe des Bodenpreises (S. 121)" />
+        <CheckField label="Bürgerrecht erwerben (1 H je Einwohner, S. 122)" checked={p.site.citizenship.enabled} onChange={(v) => u('site-cit')((d) => void (d.site.citizenship.enabled = v))} />
+        {p.site.citizenship.enabled && (
+          <NumberField label="Einwohner der Stadt" min={0} integer value={p.site.citizenship.townInhabitants} onChange={(v) => u('site-citn')((d) => void (d.site.citizenship.townInhabitants = v))} />
+        )}
+        <div className="kv">
+          <span>Erworbene Fläche gesamt</span><span>{formatArea(land.purchasedArea)}</span>
+          <span>davon Reserven/Parzellen</span><span>{formatArea(land.purchasedReserveArea + land.purchasedParcelArea)}</span>
+          <span>Grundkosten</span><span>{formatD(derived.summary.landD)}</span>
+        </div>
+      </Section>
+      <Section title="Umfriedung (automatisch entlang der Grundstücksgrenze)">
+        <SelectField label="Art" value={enc.type} options={['Keine', 'Palisade', 'Wehrmauer'] as const} onChange={(v) => u('enc-t')((d) => void (d.infrastructure.enclosure.type = v))} testId="enclosure-type" />
+        {enc.type === 'Wehrmauer' && (
+          <div className="grid2">
+            <NumberField label="Weitere 3-Schritt-Stockwerke" min={0} integer value={enc.additionalHeightLevels} onChange={(v) => u('enc-h')((d) => void (d.infrastructure.enclosure.additionalHeightLevels = v))} title="0 = 3 Schritt, 1 = 6 Schritt (160 S je Schritt und Stockwerk)" />
+            <NumberField label="Zusätzliche Dicke" unit="Schritt" min={0} value={enc.additionalThickness} onChange={(v) => u('enc-th')((d) => void (d.infrastructure.enclosure.additionalThickness = v))} title="Auslegung: +100 S je Schritt Länge und zusätzlichem Schritt Dicke" />
+          </div>
+        )}
+        <div className="grid2">
+          <SelectField label="Bauphase" value={enc.phase} options={p.phases.map((ph) => ph.name)} onChange={(v) => u('enc-ph')((d) => void (d.infrastructure.enclosure.phase = v))} />
+          <SelectField label="Status" value={enc.status} options={BUILDING_STATUSES} onChange={(v) => u('enc-st')((d) => void (d.infrastructure.enclosure.status = v))} />
+        </div>
+        <div className="kv">
+          <span>Umfang</span><span>{formatLen(geo.perimeter)}</span>
+          <span>Toröffnungen</span><span>− {formatLen(geo.openings)}</span>
+          <span>Länge</span><span data-testid="enclosure-length">{formatLen(enc.type === 'Keine' ? 0 : geo.length)}</span>
+          <span>Preis</span><span>{formatNum(enclosurePricePerStepS(p))} S/Schritt</span>
+          <span>Kosten</span><span>{formatD(enc.type === 'Keine' ? 0 : sToD(geo.length * enclosurePricePerStepS(p), p.rules))}</span>
+        </div>
+        {enc.type === 'Keine' && p.infrastructure.gates.length > 0 && (
+          <div className="hint">Ohne Umfriedung werden Tore und Torhäuser nicht berechnet (im Plan blass dargestellt).</div>
+        )}
+      </Section>
+      <Section title={`Tore (${p.infrastructure.gates.length})`}>
+        <ul className="plain">
+          {p.infrastructure.gates.map((g) => (
+            <li key={g.id}>
+              <button className="link" onClick={() => select({ kind: 'gate', id: g.id })}>
+                Tor {sideLabel(g.side)} bei {formatNum(g.offset)} Schritt, {formatNum(g.width)} breit
+                {g.gatehouse ? `, Torhaus ${g.gatehouse.material} (${g.gatehouse.floors} G)` : ''}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button onClick={() => {
+          const id = newId('gate');
+          update((d) => void d.infrastructure.gates.push({ id, side: 'north', offset: Math.min(20, d.site.width / 2), width: d.rules.gateStandardWidth, gatehouse: null, phase: d.phases[0]?.name ?? 'Kastell' }));
+          select({ kind: 'gate', id });
+        }}>+ Tor</button>
+      </Section>
+      <Section title="Weitere Infrastruktur">
+        <NumberField label="Weitere Infrastruktur (manuell)" unit="D" min={0} value={p.infrastructure.extrasD} onChange={(v) => u('inf-ex')((d) => void (d.infrastructure.extrasD = v))} title="Freier Betrag, keine Regelposition" />
+        <NumberField label="Kostenreserve" percent min={0} value={p.reserveFraction} onChange={(v) => u('reserve')((d) => void (d.reserveFraction = v))} title="Planungsannahme, Standard 10 %; nicht als bezahlte Baukosten behandelt" />
+      </Section>
+    </div>
+  );
+}
+
+function GateEditor({ id }: { id: string }) {
+  const { project: p, update, select } = useStore();
+  const g = p.infrastructure.gates.find((x) => x.id === id);
+  if (!g) return null;
+  const set = (key: string, f: (x: NonNullable<typeof g>) => void) =>
+    update((d) => { const x = d.infrastructure.gates.find((y) => y.id === id); if (x) f(x); }, `gate:${id}:${key}`);
+  const len = sideLength(p.site, g.side);
+  return (
+    <div className="editor">
+      <h2>Tor {sideLabel(g.side)}</h2>
+      <SelectField label="Seite" value={g.side} options={SIDES.map((s) => ({ value: s, label: sideLabel(s) }))} onChange={(v) => set('side', (x) => { x.side = v; x.offset = Math.min(x.offset, sideLength(p.site, v) - x.width / 2); })} />
+      <NumberField label={`Lage der Tormitte (0–${formatNum(len)})`} unit="Schritt" min={0} max={len} value={g.offset} onChange={(v) => set('off', (x) => void (x.offset = v))} title="Nord/Süd: von Westen gemessen; West/Ost: von Norden gemessen" />
+      <NumberField label="Breite" unit="Schritt" min={0.5} value={g.width} onChange={(v) => set('w', (x) => void (x.width = v))} title="Standard 3 Schritt (S. 125); Öffnung wird von der Umfriedung abgezogen" />
+      <SelectField label="Bauphase" value={g.phase} options={p.phases.map((ph) => ph.name)} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
+      <CheckField label="Torhaus" checked={!!g.gatehouse} onChange={(v) => set('gh', (x) => void (x.gatehouse = v ? { material: 'Holz', floors: 2 } : null))} title="Wird dem Tor zugeordnet und nicht als normales Gebäude abgerechnet" />
+      {g.gatehouse && (
+        <div className="grid2">
+          <SelectField label="Material" value={g.gatehouse.material} options={ORIEL_TYPES} onChange={(v) => set('ghm', (x) => void (x.gatehouse!.material = v))} />
+          <NumberField label="Stockwerke inkl. EG" min={1} integer value={g.gatehouse.floors} onChange={(v) => set('ghf', (x) => void (x.gatehouse!.floors = v))} />
+        </div>
+      )}
+      <div className="kv">
+        <span>Tor</span><span>{formatD(p.infrastructure.enclosure.type === 'Keine' ? 0 : sToD(p.rules.gateS, p.rules))}</span>
+        <span>Torhaus</span><span>{formatD(p.infrastructure.enclosure.type === 'Keine' ? 0 : sToD(gatehouseCostS(g, p.rules, p.variants), p.rules))}</span>
+        <span>Grundfläche Torhaus</span><span>ca. 2 × 4 Schritt (S. 125)</span>
+      </div>
+      <button className="danger" onClick={() => { update((d) => { d.infrastructure.gates = d.infrastructure.gates.filter((x) => x.id !== id); }); select(null); }}>Tor löschen</button>
+    </div>
+  );
+}
+
+function WellEditor({ id }: { id: string }) {
+  const { project: p, update, select } = useStore();
+  const w = p.infrastructure.wells.find((x) => x.id === id);
+  if (!w) return null;
+  const set = (key: string, f: (x: NonNullable<typeof w>) => void) =>
+    update((d) => { const x = d.infrastructure.wells.find((y) => y.id === id); if (x) f(x); }, `well:${id}:${key}`);
+  return (
+    <div className="editor">
+      <h2>{w.name}</h2>
+      <TextField label="Name" value={w.name} onChange={(v) => set('n', (x) => void (x.name = v))} />
+      <div className="grid2">
+        <SelectField label="Art" value={w.kind} options={['Brunnen', 'Zisterne'] as const} onChange={(v) => set('k', (x) => void (x.kind = v))} />
+        <SelectField label="Status" value={w.status} options={BUILDING_STATUSES} onChange={(v) => set('s', (x) => void (x.status = v))} />
+        <NumberField label="X" unit="Schritt" value={w.x} onChange={(v) => set('x', (x) => void (x.x = v))} />
+        <NumberField label="Y" unit="Schritt" value={w.y} onChange={(v) => set('y', (x) => void (x.y = v))} />
+        <NumberField label="Preis" unit="S" min={0} value={w.priceS} onChange={(v) => set('p', (x) => void (x.priceS = v))} title={`Regel: ${p.rules.wellRangeS[0]}–${p.rules.wellRangeS[1]} S je nach Gelände (S. 124)`} />
+        <NumberField label="Geländefaktor" min={1} value={w.terrainFactor} onChange={(v) => set('f', (x) => void (x.terrainFactor = v))} title="Ungeeignetes Gelände bis etwa ×10" />
+      </div>
+      <SelectField label="Bauphase" value={w.phase} options={p.phases.map((ph) => ph.name)} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
+      <div className="kv"><span>Kosten</span><span>{formatD(sToD(w.priceS * (w.terrainFactor || 1), p.rules))}</span></div>
+      <button className="danger" onClick={() => { update((d) => { d.infrastructure.wells = d.infrastructure.wells.filter((x) => x.id !== id); }); select(null); }}>Löschen</button>
+    </div>
+  );
+}
+
+function RectFields({ r, onChange }: { r: { x: number; y: number; width: number; depth: number }; onChange: (k: 'x' | 'y' | 'width' | 'depth', v: number) => void }) {
+  return (
+    <div className="grid2">
+      <NumberField label="X" unit="Schritt" value={r.x} onChange={(v) => onChange('x', v)} />
+      <NumberField label="Y" unit="Schritt" value={r.y} onChange={(v) => onChange('y', v)} />
+      <NumberField label="Breite" unit="Schritt" min={0.1} value={r.width} onChange={(v) => onChange('width', v)} />
+      <NumberField label="Tiefe" unit="Schritt" min={0.1} value={r.depth} onChange={(v) => onChange('depth', v)} />
+    </div>
+  );
+}
+
+function PavingEditor({ id }: { id: string }) {
+  const { project: p, derived, update, select } = useStore();
+  const pv = p.infrastructure.paving.find((x) => x.id === id);
+  if (!pv) return null;
+  const set = (key: string, f: (x: NonNullable<typeof pv>) => void) =>
+    update((d) => { const x = d.infrastructure.paving.find((y) => y.id === id); if (x) f(x); }, `pav:${id}:${key}`);
+  const line = derived.lines.find((l) => l.refId === id);
+  return (
+    <div className="editor">
+      <h2>{pv.name}</h2>
+      <TextField label="Name" value={pv.name} onChange={(v) => set('n', (x) => void (x.name = v))} />
+      <RectFields r={pv} onChange={(k, v) => set(k, (x) => void (x[k] = v))} />
+      <div className="grid2">
+        <SelectField label="Status" value={pv.status} options={BUILDING_STATUSES} onChange={(v) => set('s', (x) => void (x.status = v))} />
+        <SelectField label="Bauphase" value={pv.phase} options={p.phases.map((ph) => ph.name)} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
+      </div>
+      <div className="kv">
+        <span>Fläche</span><span>{formatArea(rectArea(pv))}</span>
+        <span>berechnet (ohne Überschneidung)</span><span>{formatArea(line?.quantity ?? 0)}</span>
+        <span>Kosten</span><span>{formatD(sToD(line?.amountS ?? 0, p.rules))}</span>
+      </div>
+      <button className="danger" onClick={() => { update((d) => { d.infrastructure.paving = d.infrastructure.paving.filter((x) => x.id !== id); }); select(null); }}>Löschen</button>
+    </div>
+  );
+}
+
+function LineEditor({ id, kind }: { id: string; kind: 'cwall' | 'sewer' }) {
+  const { project: p, update, select } = useStore();
+  const list = kind === 'cwall' ? p.infrastructure.courtyardWalls : p.infrastructure.sewerSegments;
+  const l = list.find((x) => x.id === id);
+  if (!l) return null;
+  const set = (key: string, f: (x: Draft<NonNullable<typeof l>>) => void) =>
+    update((d) => {
+      const lst = kind === 'cwall' ? d.infrastructure.courtyardWalls : d.infrastructure.sewerSegments;
+      const x = lst.find((y) => y.id === id);
+      if (x) f(x as Draft<NonNullable<typeof l>>);
+    }, `line:${id}:${key}`);
+  const len = polylineLength(l.points);
+  const sewer = kind === 'sewer' ? p.infrastructure.sewerSegments.find((x) => x.id === id)! : null;
+  const priceS = sewer ? (sewer.customPriceS ?? p.rules.sewerS[sewer.ground]) : p.rules.courtyardWallS;
+  return (
+    <div className="editor">
+      <h2>{l.name}</h2>
+      <TextField label="Name" value={l.name} onChange={(v) => set('n', (x) => void (x.name = v))} />
+      <div className="grid2">
+        <SelectField label="Status" value={l.status} options={BUILDING_STATUSES} onChange={(v) => set('s', (x) => void (x.status = v))} />
+        <SelectField label="Bauphase" value={l.phase} options={p.phases.map((ph) => ph.name)} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
+      </div>
+      {sewer && (
+        <div className="grid2">
+          <SelectField label="Boden" value={sewer.ground} options={GROUNDS} onChange={(v) => set('g', (x) => void ((x as Draft<NonNullable<typeof sewer>>).ground = v))} />
+          <NumberField label="Individueller Preis" unit="S/Schritt" min={0} value={sewer.customPriceS ?? 0} onChange={(v) => set('cp', (x) => void ((x as Draft<NonNullable<typeof sewer>>).customPriceS = v > 0 ? v : undefined))} title="0 = Regelpreis; Fels 600–1.000 S" />
+        </div>
+      )}
+      <h4>Punkte (Schritt)</h4>
+      {l.points.map((pt, i) => (
+        <div className="row3" key={i}>
+          <NumberField label={`P${i + 1} X`} value={pt.x} onChange={(v) => set(`px${i}`, (x) => void (x.points[i].x = v))} />
+          <NumberField label="Y" value={pt.y} onChange={(v) => set(`py${i}`, (x) => void (x.points[i].y = v))} />
+          <span />
+          {l.points.length > 2 && <button className="icon" onClick={() => set(`prm${i}`, (x) => void x.points.splice(i, 1))}>✕</button>}
+        </div>
+      ))}
+      <button onClick={() => set('padd', (x) => { const last = x.points[x.points.length - 1] ?? { x: 0, y: 0 }; x.points.push({ x: last.x + 10, y: last.y }); })}>+ Punkt</button>
+      <div className="kv">
+        <span>Länge</span><span>{formatLen(len)}</span>
+        <span>Preis</span><span>{formatNum(priceS)} S/Schritt</span>
+        <span>Kosten</span><span>{formatD(sToD(len * priceS, p.rules))}</span>
+      </div>
+      <button className="danger" onClick={() => {
+        update((d) => {
+          if (kind === 'cwall') d.infrastructure.courtyardWalls = d.infrastructure.courtyardWalls.filter((x) => x.id !== id);
+          else d.infrastructure.sewerSegments = d.infrastructure.sewerSegments.filter((x) => x.id !== id);
+        });
+        select(null);
+      }}>Löschen</button>
+    </div>
+  );
+}
+
+function ParcelEditor({ id }: { id: string }) {
+  const { project: p, derived, update, select } = useStore();
+  const pa = p.parcels.find((x) => x.id === id);
+  if (!pa) return null;
+  const set = (key: string, f: (x: NonNullable<typeof pa>) => void) =>
+    update((d) => { const x = d.parcels.find((y) => y.id === id); if (x) f(x); }, `parcel:${id}:${key}`);
+  const inside = p.buildings.filter((b) => isActive(b.status) && intersection(footprintRect(b), pa));
+  const built = unionArea(inside.map((b) => intersection(footprintRect(b), pa)!));
+  const area = rectArea(pa);
+  return (
+    <div className="editor">
+      <h2>{pa.name}</h2>
+      <TextField label="Name" value={pa.name} onChange={(v) => set('n', (x) => void (x.name = v))} />
+      <RectFields r={pa} onChange={(k, v) => set(k, (x) => void (x[k] = v))} />
+      <CheckField label="Grund erworben" checked={pa.purchased} onChange={(v) => set('pu', (x) => void (x.purchased = v))} title="Erst erworbene Parzellen verursachen Grundstückskosten (keine Doppelzählung mit erworbenen Reserven)" />
+      <SelectField label="Haushalt" value={pa.householdId ?? ''} options={[{ value: '', label: '– keiner –' }, ...p.households.map((h) => ({ value: h.id, label: h.name }))]} onChange={(v) => set('hh', (x) => void (x.householdId = v || undefined))} />
+      <SelectField label="Bauphase" value={pa.phase} options={p.phases.map((ph) => ph.name)} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
+      <div className="kv">
+        <span>Parzellenfläche</span><span>{formatArea(area)}</span>
+        <span>bebaut</span><span>{formatArea(built)}</span>
+        <span>Garten / Ausbaureserve</span><span>{formatArea(Math.max(0, area - built))}</span>
+      </div>
+      <IssueList issues={derived.issues.filter((i) => i.refId === id)} compact />
+      <button className="danger" onClick={() => { update((d) => { d.parcels = d.parcels.filter((x) => x.id !== id); }); select(null); }}>Parzelle löschen</button>
+    </div>
+  );
+}
+
+function ZoneEditor({ id }: { id: string }) {
+  const { project: p, update, select } = useStore();
+  const z = p.zones.find((x) => x.id === id);
+  if (!z) return null;
+  const set = (key: string, f: (x: NonNullable<typeof z>) => void) =>
+    update((d) => { const x = d.zones.find((y) => y.id === id); if (x) f(x); }, `zone:${id}:${key}`);
+  return (
+    <div className="editor">
+      <h2>{z.name}</h2>
+      <TextField label="Name" value={z.name} onChange={(v) => set('n', (x) => void (x.name = v))} />
+      <SelectField label="Art" value={z.kind} options={[{ value: 'zone', label: 'Zone (nur Planung)' }, { value: 'reserve', label: 'Reservefläche (Grund)' }]} onChange={(v) => set('k', (x) => void (x.kind = v))} />
+      {z.kind === 'reserve' && (
+        <CheckField label="Grund erworben" checked={z.purchased} onChange={(v) => set('pu', (x) => void (x.purchased = v))} title="Nicht erworbene Reserven kosten nichts und gelten nicht als bebaut" />
+      )}
+      <RectFields r={z} onChange={(k, v) => set(k, (x) => void (x[k] = v))} />
+      <div className="kv"><span>Fläche</span><span>{formatArea(rectArea(z))}</span></div>
+      <button className="danger" onClick={() => { update((d) => { d.zones = d.zones.filter((x) => x.id !== id); }); select(null); }}>Löschen</button>
+    </div>
+  );
+}
+
+function RoadEditor({ id }: { id: string }) {
+  const { project: p, update, select } = useStore();
+  const r = p.roads.find((x) => x.id === id);
+  if (!r) return null;
+  const set = (key: string, f: (x: NonNullable<typeof r>) => void) =>
+    update((d) => { const x = d.roads.find((y) => y.id === id); if (x) f(x); }, `road:${id}:${key}`);
+  return (
+    <div className="editor">
+      <h2>{r.name}</h2>
+      <TextField label="Name" value={r.name} onChange={(v) => set('n', (x) => void (x.name = v))} />
+      <RectFields r={r} onChange={(k, v) => set(k, (x) => void (x[k] = v))} />
+      <p className="muted small">Straßen sind unbefestigt und kostenfrei; Pflaster separat als Fläche anlegen.</p>
+      <button className="danger" onClick={() => { update((d) => { d.roads = d.roads.filter((x) => x.id !== id); }); select(null); }}>Löschen</button>
+    </div>
+  );
+}

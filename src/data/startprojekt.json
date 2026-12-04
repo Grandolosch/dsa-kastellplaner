@@ -1,0 +1,1846 @@
+{
+  "schemaVersion": 1,
+  "name": "Söldnerkastell – Grundausbau",
+  "units": {
+    "length": "Schritt",
+    "area": "Rechtschritt",
+    "silverPerDucat": 10
+  },
+  "troops": {
+    "soldiers": 175,
+    "weibel": 20,
+    "captains": 5,
+    "companies": 5
+  },
+  "households": [],
+  "familyStatusKnown": false,
+  "site": {
+    "width": 160,
+    "depth": 120,
+    "landType": "Echte Wildnis",
+    "pricePosition": 0.5,
+    "additionalLandArea": 0,
+    "acquisitionExtrasD": 0
+  },
+  "reserveFraction": 0.1,
+  "buildings": [
+    {
+      "id": "building-01",
+      "name": "Mannschaftsbaracke 1",
+      "category": "baracke",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 8,
+      "y": 10,
+      "width": 10,
+      "depth": 28,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 28,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 14,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 35,
+        "weibel": 4,
+        "captains": 0
+      },
+      "note": "35 Söldner und 4 Weibel je Baracke"
+    },
+    {
+      "id": "building-02",
+      "name": "Mannschaftsbaracke 2",
+      "category": "baracke",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 22,
+      "y": 10,
+      "width": 10,
+      "depth": 28,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 28,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 14,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 35,
+        "weibel": 4,
+        "captains": 0
+      },
+      "note": "35 Söldner und 4 Weibel je Baracke"
+    },
+    {
+      "id": "building-03",
+      "name": "Mannschaftsbaracke 3",
+      "category": "baracke",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 36,
+      "y": 10,
+      "width": 10,
+      "depth": 28,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 28,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 14,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 35,
+        "weibel": 4,
+        "captains": 0
+      },
+      "note": "35 Söldner und 4 Weibel je Baracke"
+    },
+    {
+      "id": "building-04",
+      "name": "Mannschaftsbaracke 4",
+      "category": "baracke",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 50,
+      "y": 10,
+      "width": 10,
+      "depth": 28,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 28,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 14,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 35,
+        "weibel": 4,
+        "captains": 0
+      },
+      "note": "35 Söldner und 4 Weibel je Baracke"
+    },
+    {
+      "id": "building-05",
+      "name": "Mannschaftsbaracke 5",
+      "category": "baracke",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 64,
+      "y": 10,
+      "width": 10,
+      "depth": 28,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 28,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 14,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 35,
+        "weibel": 4,
+        "captains": 0
+      },
+      "note": "35 Söldner und 4 Weibel je Baracke"
+    },
+    {
+      "id": "building-06",
+      "name": "Hauptmannshaus 1",
+      "category": "dienstwohnung",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 8,
+      "y": 88,
+      "width": 10,
+      "depth": 10,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 10,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 10,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 1
+      },
+      "note": "Dienstwohnung"
+    },
+    {
+      "id": "building-07",
+      "name": "Hauptmannshaus 2",
+      "category": "dienstwohnung",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 20,
+      "y": 88,
+      "width": 10,
+      "depth": 10,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 10,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 10,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 1
+      },
+      "note": "Dienstwohnung"
+    },
+    {
+      "id": "building-08",
+      "name": "Hauptmannshaus 3",
+      "category": "dienstwohnung",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 32,
+      "y": 88,
+      "width": 10,
+      "depth": 10,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 10,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 10,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 1
+      },
+      "note": "Dienstwohnung"
+    },
+    {
+      "id": "building-09",
+      "name": "Hauptmannshaus 4",
+      "category": "dienstwohnung",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 44,
+      "y": 88,
+      "width": 10,
+      "depth": 10,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 10,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 10,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 1
+      },
+      "note": "Dienstwohnung"
+    },
+    {
+      "id": "building-10",
+      "name": "Hauptmannshaus 5",
+      "category": "dienstwohnung",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 56,
+      "y": 88,
+      "width": 10,
+      "depth": 10,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 10,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 10,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 1
+      },
+      "note": "Dienstwohnung"
+    },
+    {
+      "id": "building-11",
+      "name": "Kommandantur",
+      "category": "verwaltung",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 70,
+      "y": 62,
+      "width": 20,
+      "depth": 6,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 20,
+          "depth": 6,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 12,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Principia"
+    },
+    {
+      "id": "building-12",
+      "name": "Versammlungshalle",
+      "category": "gemeinschaft",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 48,
+      "y": 61,
+      "width": 20,
+      "depth": 10,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 20,
+          "depth": 10,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 20,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Gemeinschaftsraum"
+    },
+    {
+      "id": "building-13",
+      "name": "Gemeinschaftsküche",
+      "category": "versorgung",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 94,
+      "y": 62,
+      "width": 10,
+      "depth": 10,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 10,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 10,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Ohne Spezialgeräte"
+    },
+    {
+      "id": "building-14",
+      "name": "Lazarett",
+      "category": "gesundheit",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 108,
+      "y": 62,
+      "width": 8,
+      "depth": 10,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 8,
+          "depth": 10,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 8,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Ohne medizinische Geräte"
+    },
+    {
+      "id": "building-15",
+      "name": "Schmiede 1",
+      "category": "handwerk",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 24,
+      "y": 104,
+      "width": 8,
+      "depth": 10,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 8,
+          "depth": 10,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 8,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Ohne Werkzeuge"
+    },
+    {
+      "id": "building-16",
+      "name": "Schmiede 2",
+      "category": "handwerk",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 36,
+      "y": 104,
+      "width": 8,
+      "depth": 10,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 8,
+          "depth": 10,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 8,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Ohne Werkzeuge"
+    },
+    {
+      "id": "building-17",
+      "name": "Werkstatt",
+      "category": "handwerk",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 8,
+      "y": 104,
+      "width": 12,
+      "depth": 10,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 12,
+          "depth": 10,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 12,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Ohne Werkzeuge"
+    },
+    {
+      "id": "building-18",
+      "name": "Lagerhaus 1",
+      "category": "lager",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 8,
+      "y": 62,
+      "width": 15,
+      "depth": 10,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 15,
+          "depth": 10,
+          "material": "Bohlenbau"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 0,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 0,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Einfacher Lagerbau"
+    },
+    {
+      "id": "building-19",
+      "name": "Lagerhaus 2",
+      "category": "lager",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 26,
+      "y": 62,
+      "width": 15,
+      "depth": 10,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 15,
+          "depth": 10,
+          "material": "Bohlenbau"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 0,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 0,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Einfacher Lagerbau"
+    },
+    {
+      "id": "building-20",
+      "name": "Stallung 1",
+      "category": "stall",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 90,
+      "y": 88,
+      "width": 20,
+      "depth": 10,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 20,
+          "depth": 10,
+          "material": "Bohlenbau"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 0,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 0,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Ohne Tiere"
+    },
+    {
+      "id": "building-21",
+      "name": "Stallung 2",
+      "category": "stall",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 114,
+      "y": 88,
+      "width": 20,
+      "depth": 10,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 20,
+          "depth": 10,
+          "material": "Bohlenbau"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 0,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 0,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Ohne Tiere"
+    },
+    {
+      "id": "building-22",
+      "name": "Götterschrein",
+      "category": "kult",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 60,
+      "y": 104,
+      "width": 6,
+      "depth": 10,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 6,
+          "depth": 10,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 6,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Einfache Ausstattung"
+    },
+    {
+      "id": "building-23",
+      "name": "Badehaus",
+      "category": "gesundheit",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 120,
+      "y": 62,
+      "width": 8,
+      "depth": 10,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 8,
+          "depth": 10,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 8,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Ohne Fußbodenheizung"
+    },
+    {
+      "id": "building-24",
+      "name": "Latrine 1",
+      "category": "sanitaer",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 48,
+      "y": 104,
+      "width": 4,
+      "depth": 5,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 4,
+          "depth": 5,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 2,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Einfache Bauweise"
+    },
+    {
+      "id": "building-25",
+      "name": "Latrine 2",
+      "category": "sanitaer",
+      "phase": "Kastell",
+      "status": "geplant",
+      "x": 54,
+      "y": 104,
+      "width": 4,
+      "depth": 5,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 4,
+          "depth": 5,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 2,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Einfache Bauweise"
+    }
+  ],
+  "templates": [
+    {
+      "id": "building-26",
+      "name": "Söldner – Einzelhaus",
+      "category": "familienhaus",
+      "phase": "Erweiterung",
+      "status": "geplant",
+      "x": null,
+      "y": null,
+      "width": 10,
+      "depth": 4.0,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 4.0,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 4,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Optional statt Baracke"
+    },
+    {
+      "id": "building-27",
+      "name": "Söldner – Paar",
+      "category": "familienhaus",
+      "phase": "Erweiterung",
+      "status": "geplant",
+      "x": null,
+      "y": null,
+      "width": 10,
+      "depth": 6.0,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 6.0,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 6,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Grundhaus"
+    },
+    {
+      "id": "building-28",
+      "name": "Söldner – kleine Familie",
+      "category": "familienhaus",
+      "phase": "Erweiterung",
+      "status": "geplant",
+      "x": null,
+      "y": null,
+      "width": 10,
+      "depth": 9.0,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 9.0,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 9,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Alternative zum Grundhaus"
+    },
+    {
+      "id": "building-29",
+      "name": "Söldner – große Familie",
+      "category": "familienhaus",
+      "phase": "Erweiterung",
+      "status": "geplant",
+      "x": null,
+      "y": null,
+      "width": 10,
+      "depth": 12.0,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 12.0,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 12,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Alternative zum Grundhaus"
+    },
+    {
+      "id": "building-30",
+      "name": "Weibel – Familie",
+      "category": "familienhaus",
+      "phase": "Erweiterung",
+      "status": "geplant",
+      "x": null,
+      "y": null,
+      "width": 10,
+      "depth": 8.0,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 8.0,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 8,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Grundhaus"
+    },
+    {
+      "id": "building-31",
+      "name": "Weibel – größere Familie",
+      "category": "familienhaus",
+      "phase": "Erweiterung",
+      "status": "geplant",
+      "x": null,
+      "y": null,
+      "width": 10,
+      "depth": 12.0,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 12.0,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 12,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Alternative"
+    },
+    {
+      "id": "building-32",
+      "name": "Hauptmann – Familienhaus",
+      "category": "familienhaus",
+      "phase": "Erweiterung",
+      "status": "geplant",
+      "x": null,
+      "y": null,
+      "width": 10,
+      "depth": 15.0,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 15.0,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 15,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Optional; Dienstwohnung ggf. abwählen"
+    },
+    {
+      "id": "building-33",
+      "name": "Anbau 30 m²",
+      "category": "anbau",
+      "phase": "Erweiterung",
+      "status": "geplant",
+      "x": null,
+      "y": null,
+      "width": 10,
+      "depth": 3.0,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 3.0,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 3,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Nur zusätzliche Fläche; Dach/Anschluss nach Bedarf"
+    },
+    {
+      "id": "building-34",
+      "name": "Zusatzgebäude frei",
+      "category": "sonstiges",
+      "phase": "Erweiterung",
+      "status": "geplant",
+      "x": null,
+      "y": null,
+      "width": 10,
+      "depth": 4.0,
+      "rotation": 0,
+      "floors": [
+        {
+          "width": 10,
+          "depth": 4.0,
+          "material": "Fachwerk"
+        }
+      ],
+      "fortified": false,
+      "unusual": false,
+      "furnitureFactor": 1,
+      "fireproofRoof": true,
+      "windows": [
+        {
+          "type": "Holzladen",
+          "count": 4,
+          "areaEach": 1
+        }
+      ],
+      "basement": {
+        "area": 0,
+        "ground": "normal"
+      },
+      "hypocaustArea": 0,
+      "oriels": {
+        "type": "Holz",
+        "count": 0
+      },
+      "extrasD": 0,
+      "capacity": {
+        "soldiers": 0,
+        "weibel": 0,
+        "captains": 0
+      },
+      "note": "Eigener Gebäudetyp"
+    }
+  ],
+  "infrastructure": {
+    "enclosure": {
+      "type": "Palisade",
+      "additionalHeightLevels": 0,
+      "additionalThickness": 0
+    },
+    "gates": [
+      {
+        "side": "north",
+        "offset": 80,
+        "width": 3,
+        "gatehouse": {
+          "material": "Holz",
+          "floors": 2
+        }
+      },
+      {
+        "side": "south",
+        "offset": 80,
+        "width": 3,
+        "gatehouse": {
+          "material": "Holz",
+          "floors": 2
+        }
+      },
+      {
+        "side": "west",
+        "offset": 55,
+        "width": 3,
+        "gatehouse": {
+          "material": "Holz",
+          "floors": 2
+        }
+      },
+      {
+        "side": "east",
+        "offset": 55,
+        "width": 3,
+        "gatehouse": {
+          "material": "Holz",
+          "floors": 2
+        }
+      }
+    ],
+    "wells": [
+      {
+        "x": 45,
+        "y": 67,
+        "priceS": 500
+      },
+      {
+        "x": 140,
+        "y": 70,
+        "priceS": 500
+      },
+      {
+        "x": 72,
+        "y": 98,
+        "priceS": 500
+      }
+    ],
+    "paving": [
+      {
+        "x": 0,
+        "y": 52,
+        "width": 100,
+        "depth": 6
+      }
+    ],
+    "courtyardWalls": [],
+    "sewerSegments": [],
+    "extrasD": 0
+  },
+  "roads": [
+    {
+      "name": "Via praetoria",
+      "x": 77,
+      "y": 0,
+      "width": 6,
+      "depth": 52
+    },
+    {
+      "name": "Via principalis",
+      "x": 0,
+      "y": 52,
+      "width": 160,
+      "depth": 6
+    },
+    {
+      "name": "Via quintana",
+      "x": 0,
+      "y": 78,
+      "width": 160,
+      "depth": 6
+    },
+    {
+      "name": "Via decumana",
+      "x": 77,
+      "y": 84,
+      "width": 6,
+      "depth": 36
+    }
+  ],
+  "zones": [
+    {
+      "name": "Exerzierplatz",
+      "x": 90,
+      "y": 8,
+      "width": 62,
+      "depth": 40
+    },
+    {
+      "name": "Vicus (Reserve, nicht gekauft)",
+      "x": 0,
+      "y": 120,
+      "width": 160,
+      "depth": 120
+    },
+    {
+      "name": "Weitere Reserve (nicht gekauft)",
+      "x": 0,
+      "y": 240,
+      "width": 160,
+      "depth": 120
+    }
+  ],
+  "rules": {
+    "materialsS": {
+      "Bretterbau": {
+        "ground": 20,
+        "upper": 25
+      },
+      "Bohlenbau": {
+        "ground": 25,
+        "upper": 35
+      },
+      "Fachwerk": {
+        "ground": 40,
+        "upper": 50
+      },
+      "Lehmbau": {
+        "ground": 50,
+        "upper": 60
+      },
+      "Steinbau": {
+        "ground": 75,
+        "upper": 100
+      },
+      "Edler Steinbau": {
+        "ground": 150,
+        "upper": 250
+      }
+    },
+    "fortifiedFactor": 2,
+    "unusualFactor": 2,
+    "roofS": 15,
+    "windowsS": {
+      "Kein Fenster": 0,
+      "Holzladen": 50,
+      "Ölpapier / Blase": 80,
+      "Butzenglas": 300,
+      "Klarglas": 1000
+    },
+    "basementS": {
+      "normal": 100,
+      "nass": 200,
+      "fels": 500
+    },
+    "hypocaustS": 150,
+    "orielsS": {
+      "Holz": 70,
+      "Fachwerk": 90,
+      "Lehm": 140,
+      "Stein": 180
+    },
+    "palisadeS": 40,
+    "wallS": 120,
+    "wallExtraHeightS": 160,
+    "wallExtraThicknessS": 100,
+    "courtyardWallS": 25,
+    "gateS": 500,
+    "gatehouseS": {
+      "Holz": 800,
+      "Fachwerk": 1000,
+      "Lehm": 1200,
+      "Stein": 2000
+    },
+    "wellRangeS": [
+      200,
+      500
+    ],
+    "pavingS": 10,
+    "sewerS": {
+      "normal": 100,
+      "nass": 300,
+      "fels": 600
+    },
+    "landRangeS": {
+      "Echte Wildnis": [
+        0,
+        0
+      ],
+      "Baronie / Ödland": [
+        1,
+        2
+      ],
+      "Landstraße": [
+        2,
+        5
+      ],
+      "Dorf": [
+        5,
+        20
+      ],
+      "Kleinstadt": [
+        10,
+        20
+      ],
+      "Mittelstadt": [
+        40,
+        100
+      ],
+      "Großstadt": [
+        60,
+        200
+      ],
+      "Gareth / Vinsalt / Al'Anfa": [
+        100,
+        1000
+      ]
+    },
+    "interpretation": {
+      "fachwerkUpper": "Fließtext S. 123: 50 S; Tabelle S. 124: 40 S",
+      "paving": "Fließtext S. 125: 10 S; Tabelle S. 124: 15 S",
+      "smallWindows": "Excel-Kompatibilität: Fläche × Stückpreis; Original Fließtext ca. 1 Rechtschritt pro Öffnung, Stückpreis.",
+      "unusualFactor": "Excel-Konvention: nur Rohbau multiplizieren; Fließtext spricht allgemein von Baukosten."
+    }
+  },
+  "expected": {
+    "buildingCount": 25,
+    "footprint": 3560,
+    "shellD": 13190.0,
+    "furnitureD": 11440.0,
+    "roofD": 5340.0,
+    "windowsD": 1080,
+    "buildingsD": 31050,
+    "enclosureLength": 548,
+    "infrastructureD": 3782,
+    "landD": 0,
+    "totalD": 34832,
+    "withReserveD": 38315.2
+  }
+}

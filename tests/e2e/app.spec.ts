@@ -1,0 +1,114 @@
+import { test, expect, type Page } from '@playwright/test';
+
+/** Kritische Browserabläufe gegen die gebaute Anwendung (dist/ über scripts/serve.mjs). */
+
+async function fresh(page: Page) {
+  // Jeder Test läuft in einem neuen Browserkontext mit leerem localStorage.
+  await page.goto('/');
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
+}
+
+test('Startprojekt: 25 Gebäude, Kontrollsummen', async ({ page }) => {
+  await fresh(page);
+  await expect(page.locator('[data-testid^="building-building-"]')).toHaveCount(25);
+  await expect(page.getByTestId('header-budget')).toHaveText('38.315,20 D');
+  await expect(page.getByTestId('table-buildings-total')).toHaveText('31.050,00 D');
+});
+
+test('Auswahl im Plan öffnet Editor; Resize aktualisiert Karte, Preis und Summen; Undo', async ({ page }) => {
+  await fresh(page);
+  await page.getByTestId('building-building-01').click();
+  await expect(page.getByTestId('building-editor')).toBeVisible();
+  await expect(page.getByTestId('row-building-01')).toHaveClass(/selected/);
+  await expect(page.getByTestId('building-cost')).toHaveText('2.730,00 D');
+
+  const before = await page.getByTestId('building-building-01').locator('rect').first().boundingBox();
+  await page.getByTestId('b-depth').fill('30');
+  await expect(page.getByTestId('building-cost')).toHaveText('2.920,00 D');
+  await expect(page.getByTestId('row-cost-building-01')).toHaveText('2.920,00 D');
+  await expect(page.getByTestId('header-total')).toHaveText('35.022,00 D');
+  const after = await page.getByTestId('building-building-01').locator('rect').first().boundingBox();
+  expect(after!.height / before!.height).toBeCloseTo(30 / 28, 1);
+
+  await page.getByTestId('b-depth').blur();
+  await page.getByTestId('undo').click();
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
+  await page.getByTestId('redo').click();
+  await expect(page.getByTestId('header-total')).toHaveText('35.022,00 D');
+});
+
+test('Klick in Tabelle markiert Planobjekt', async ({ page }) => {
+  await fresh(page);
+  await page.getByTestId('row-building-11').click();
+  await expect(page.getByTestId('building-editor')).toContainText('Kommandantur');
+  await expect(page.getByTestId('building-building-11').locator('rect').first()).toHaveAttribute('stroke', 'var(--sel)');
+});
+
+test('Drag verschiebt Gebäude im Raster; Zoom ändert keine Domänendaten', async ({ page }) => {
+  await fresh(page);
+  const b = page.getByTestId('building-building-05').locator('rect').first();
+  await b.click();
+  await expect(page.getByTestId('b-x')).toHaveValue('64');
+  const scale = Number(await page.getByTestId('map').locator('svg.map-svg').getAttribute('data-scale'));
+  const box = (await b.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 10 * scale, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  // Raster 5 Schritt: 64 + 10 → 74 wird auf 75 gefangen
+  await expect(page.getByTestId('b-x')).toHaveValue('75');
+  await expect(page.getByTestId('b-y')).toHaveValue('10');
+
+  await page.getByRole('button', { name: 'Vergrößern' }).click();
+  await page.getByRole('button', { name: 'Vergrößern' }).click();
+  await page.mouse.move(600, 400);
+  await page.mouse.wheel(0, 400);
+  await expect(page.getByTestId('b-x')).toHaveValue('75');
+  await expect(page.getByTestId('b-width')).toHaveValue('10');
+  await expect(page.getByTestId('b-depth')).toHaveValue('28');
+  await expect(page.getByTestId('building-cost')).toHaveText('2.730,00 D');
+});
+
+test('Vorlage platzieren erzeugt neue Instanz mit Kosten; Autosave übersteht Neuladen', async ({ page }) => {
+  await fresh(page);
+  await page.getByTestId('place-tpl-building-27').click();
+  await expect(page.locator('[data-testid^="building-building-"]')).toHaveCount(26);
+  await expect(page.getByTestId('header-total')).toHaveText('35.432,00 D');
+  await page.waitForTimeout(700);
+  await page.reload();
+  await expect(page.locator('[data-testid^="building-building-"]')).toHaveCount(26);
+  await expect(page.getByTestId('header-total')).toHaveText('35.432,00 D');
+});
+
+test('Ungültiger Import wird abgelehnt, Projekt bleibt unverändert', async ({ page }) => {
+  await fresh(page);
+  await page.getByTestId('import-input').setInputFiles({ name: 'kaputt.json', mimeType: 'application/json', buffer: Buffer.from('{"schemaVersion":2,"name":"x"}') });
+  await expect(page.getByTestId('toast')).toContainText('Import abgelehnt');
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
+  await expect(page.locator('[data-testid^="building-building-"]')).toHaveCount(25);
+});
+
+test('Export JSON und Re-Import (Roundtrip)', async ({ page }) => {
+  await fresh(page);
+  await page.getByTestId('building-building-02').click();
+  await page.getByTestId('b-width').fill('12');
+  await expect(page.getByTestId('header-total')).not.toHaveText('34.832,00 D');
+  const total = await page.getByTestId('header-total').textContent();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Datei speichern' }).click()]);
+  const path = await download.path();
+  await page.getByTestId('tab-projekte').click();
+  await page.getByRole('button', { name: 'Neues Projekt aus Startprojekt' }).click();
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
+  await page.getByTestId('import-input').setInputFiles(path!);
+  await expect(page.getByTestId('header-total')).toHaveText(total!);
+});
+
+test('Umfriedung umschalten ändert Infrastrukturkosten', async ({ page }) => {
+  await fresh(page);
+  await page.getByRole('button', { name: 'Grundstück & Umfriedung bearbeiten' }).click();
+  await expect(page.getByTestId('enclosure-length')).toHaveText('548 Schritt');
+  await page.getByTestId('enclosure-type').selectOption('Wehrmauer');
+  await expect(page.getByTestId('header-total')).toHaveText(`${(34832 - 2192 + 6576).toLocaleString('de-DE')},00 D`);
+  await page.getByTestId('enclosure-type').selectOption('Keine');
+  await expect(page.getByTestId('header-total')).toHaveText(`${(34832 - 3782 + 750).toLocaleString('de-DE')},00 D`);
+});

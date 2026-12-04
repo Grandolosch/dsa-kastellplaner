@@ -1,0 +1,179 @@
+# Kastellplaner – Aventurischer Siedlungs- und Kastellplaner (DSA 3)
+
+Lokale, deutschsprachige Webanwendung zur Planung einer Söldnersiedlung: maßstabsgetreuer, editierbarer
+Lageplan, aus dessen Datenmodell Geometrie, Wohnraumkapazität und Kosten gemeinsam berechnet werden.
+Kein Backend, kein Login, keine Cloud, keine Telemetrie, keine externen Karten oder CDNs.
+
+Regelgrundlage: *Tempel, Türme und Tavernen* (DSA 3, 2000), Anhang 1, gedruckte S. 121–125.
+
+---
+
+## Online-Version (GitHub Pages)
+
+Nach jedem Push auf `main` testet und baut GitHub Actions die App und veröffentlicht sie unter
+**<https://grandolosch.github.io/dsa-kastellplaner/>** – nutzbar auf jedem Gerät mit aktuellem Browser.
+Projektdaten bleiben im jeweiligen Browser (localStorage) und werden **nicht** zwischen Geräten synchronisiert;
+zum Übertragen *Datei speichern* (JSON) auf dem einen und *Datei laden* auf dem anderen Gerät verwenden.
+
+## Installation und Start unter Windows
+
+1. **Node.js LTS** (Version 20 oder neuer) von <https://nodejs.org> installieren (einmalig).
+2. Den Ordner `kastellplaner` an einen beliebigen Ort kopieren.
+3. **Doppelklick auf `Start-Kastellplaner.cmd`.**
+   - Beim ersten Start werden die Abhängigkeiten installiert (`npm install`, einmalig Internet nötig)
+     und die Anwendung gebaut (`npm run build`).
+   - Danach startet ein kleiner lokaler Server (nur `127.0.0.1`) und der Browser öffnet
+     `http://localhost:4173/`. Ab dann ist **kein Internet** mehr nötig.
+4. Beenden: Fenster der Eingabeaufforderung schließen oder `Strg+C`.
+
+> Hinweis: Die gebaute Anwendung (`dist/index.html`) per Doppelklick über `file://` zu öffnen funktioniert
+> in Browsern nicht zuverlässig (ES-Module). Bitte immer über das Startskript bzw. den lokalen Server starten.
+
+### Andere Systeme / Entwickler
+
+```bash
+npm install          # einmalig
+npm run build        # Produktionsbuild nach dist/
+npm run serve        # lokaler Server auf http://localhost:4173/
+npm run dev          # Entwicklungsserver mit Hot Reload (http://localhost:5173/)
+npm test             # Unit-/Integrationstests (Vitest)
+npm run test:e2e     # Browsertests (Playwright; benötigt vorher npm run build)
+```
+
+Für die Browsertests muss einmalig ein Playwright-Chromium vorhanden sein (`npx playwright install chromium`).
+
+---
+
+## Bedienung (Kurzfassung)
+
+| Bereich | Funktion |
+|---|---|
+| **Kopfzeile** | Projektname, *Datei speichern* (JSON), *Datei laden*, Rückgängig/Wiederholen, Export (XLSX, CSV, SVG, PNG), Bauphasen-Filter, Ansicht (Raster 1/5/10, Fangen, Namen, Maße, Reserven), Gesamt und Budget |
+| **Links** | Gebäudekatalog mit Suche und Filtern (Typ/Phase/Status), Vorlagen platzieren, Werkzeuge: Gebäude, Brunnen/Zisterne, Pflaster, Hofmauer, Kanal, Parzelle, Weg, Zone/Reserve, Grundstück & Umfriedung |
+| **Mitte** | Lageplan in Schritt (1 Schritt ≈ 1 m). Mausrad = Zoom, Ziehen auf freier Fläche = Ansicht verschieben, Klick = auswählen, Umschalt+Klick = Mehrfachauswahl, Ziehen = verschieben (am Raster gefangen), Griffe = Größe ändern, Linienpunkte ziehen, Tore entlang der Mauer ziehen. Maßstabsleiste, Nordpfeil, Cursorposition |
+| **Rechts** | Eigenschaften des ausgewählten Objekts mit Einheiten, Live-Kostenaufschlüsselung, Kapazität, Prüfhinweise |
+| **Unten** | Gebäudeliste (wie Excel), Kosten, Bevölkerung, Bauphasen, Regelpreise, Prüfprotokoll, Projekte |
+
+**Tastatur:** `Strg+Z` rückgängig, `Strg+Y`/`Strg+Umschalt+Z` wiederholen, `Entf` löschen, `Strg+D` kopieren,
+`R` um 90° drehen, Pfeiltasten verschieben (Rastermaß; mit Umschalt 1 Schritt), `Esc` Auswahl aufheben.
+
+**Speichern:** Automatisch im Browser (localStorage) dieses Rechners, mehrere Projekte (Register *Projekte*:
+öffnen, duplizieren, neu, löschen). Für dauerhafte Sicherung zusätzlich *Datei speichern* (versioniertes JSON).
+Ungültige Dateien werden beim Laden abgelehnt; das geöffnete Projekt bleibt unverändert. Gespeicherte Projekte
+älterer Schemaversionen werden migriert, das Original bleibt als Sicherung im Speicher.
+
+---
+
+## Architektur
+
+```text
+src/
+  domain/      Typen (Einheiten dokumentiert), schemaVersion, Migration v1→v2, Laufzeitvalidierung (zod)
+  rules/       Regelpreise mit Quelle/Einheit/Art (source.ts), Kostenfunktionen (costs.ts), Prüfregeln (checks.ts)
+  geometry/    Rechtecke, Rotation, Flächenunion, Kollisionen, Umfriedung/Tore, Linienlängen
+  population/  Haushalte, Wohnraumbedarf, Kapazität, Vicus
+  data/        startprojekt.json (aus Excel V2) und Loader
+  state/       Undo/Redo (history.ts), Persistenz (storage.ts), Store (React-Kontext), Operationen
+  ui/          Lageplan (SVG), Editoren, Tabellen
+  export/      JSON, CSV, XLSX (exceljs), SVG (Weltkoordinaten), PNG
+  tests/       Vitest
+tests/e2e/     Playwright
+scripts/serve.mjs  statischer localhost-Server ohne Abhängigkeiten
+```
+
+Grundsätze: Domänenlogik ist von der UI getrennt und ohne Browser testbar. Geometrie und Kosten sind nie an
+Pixel gebunden; Zoom/Pan ändern nur die Kamera. **Alle Summen stammen aus einer einzigen Kostenliste**
+(`costLines()`), aus der Gesamt-, Phasen-, Status- und Kategoriesummen abgeleitet werden. Preise, Flächen und
+Kapazitäten werden nie als Summen gespeichert. Die EG-Maße existieren nur einmal (am Gebäude); Obergeschosse
+übernehmen sie, sofern keine abweichenden Maße eingetragen sind. Intern wird in Silbertalern ohne
+Zwischenrundung gerechnet; angezeigt wird auf 2 Dezimalstellen (deutsches Format, z. B. 34.832,00 D).
+
+---
+
+## Kontrollwerte (Startprojekt)
+
+25 Gebäude · 3.560 Rechtschritt · Gebäude 31.050 D (Rohbau 13.190, Möbel 11.440, Dach 5.340, Fenster 1.080)
+· Infrastruktur 3.782 D (Palisade 548 Schritt = 2.192 D, 4 Tore 200 D, 4 Holz-Torhäuser à 2 Geschosse 640 D,
+3 Brunnen 150 D, 600 Rechtschritt Pflaster 600 D) · Grund (echte Wildnis) 0 D · **Gesamt 34.832,00 D,
+mit 10 % Reserve 38.315,20 D.** Alle Werte sind als automatische Tests hinterlegt.
+
+---
+
+## Quellenabgleich und dokumentierte Abweichungen / Auslegungen
+
+Die Regelseiten S. 121–125 wurden mit `startprojekt.json` und `DSA_Soeldnerkastell_Kosten_V2.xlsx` abgeglichen.
+Alle Regelpreise sind im Register *Regelpreise* mit Seite, Einheit, Originalwert und Art
+(*Quelle / Auslegung / Umrechnung / Override*) sichtbar und editierbar; der Originalwert bleibt erhalten
+und ist per „zurücksetzen“ wiederherstellbar.
+
+| # | Thema | Quelle | Umsetzung (Standard) | Alternative |
+|---|---|---|---|---|
+| 1 | Fachwerk OG | Fließtext S. 123: 50 S; Tabelle S. 124: 40 S | 50 S | Variante „Tabelle“ |
+| 2 | Hofpflaster | Fließtext S. 125: 10 S; Tabelle S. 124: 15 S | 10 S | Variante „Tabelle“ |
+| 3 | Torhaus | Tabelle S. 124: „pro Stockwerk“; Fließtext S. 125: Torhaus (mit mind. 1 OG) kostet Grundpreis, „für jedes weitere Obergeschoss … noch einmal“ | Tabelle/Excel: Preis × Stockwerke inkl. EG (reproduziert 640 D) | Variante „Fließtext“: Grundpreis deckt EG + 1. OG (4 Torhäuser = 320 D) |
+| 4 | Holzladen/Ölpapier bei Öffnungen ≠ 1 Rechtschritt | Fließtext: Stückpreis je ca. rechtschrittgroßer Öffnung | Stückpreis | Variante „Fläche × Preis“ (Excel V2). Bei 1 Rechtschritt identisch. Glas immer flächenbezogen |
+| 5 | Befestigt / regional unüblich | S. 123: „Kosten der Wand- und Mauerformen“ bzw. „Baukosten“ verdoppeln | Excel-Konvention: nur Rohbau; Möbel folgen dem modifizierten Rohbau | Variante „alle Baukosten des Gebäudes“ |
+| 6 | Möblierung | S. 124: „noch einmal soviel wie das Haus“ | 100 % des (modifizierten) Rohbaus; anderer Anteil = Planungsoption (Hinweis im Prüfprotokoll) | – |
+| 7 | Zusätzliche Mauerdicke | S. 125: „pro Schritt Durchmesser um 100 S erhöht“ | +100 S je Schritt Länge und zusätzlichem Schritt Dicke, unabhängig von der Höhe (Auslegung) | Regelwert editierbar |
+| 8 | Bürgerrecht | S. 122: 1 H je Einwohner | optionale Erwerbsposition, 10 H = 1 S (editierbar) | – |
+| 9 | Nutzfläche | Regel: S je Rechtschritt Nutzfläche | Nutzfläche = äußerer Grundriss (Excel-Annahme, vereinfachend) | Wandstärke/Nettofläche: offen |
+| 10 | Tor mit abweichender Breite | S. 125: Tor ca. 3 Schritt, 500 S | Preis bleibt 500 S je Tor; Hinweis bei Abweichung; tatsächliche Breite wird von der Umfriedung abgezogen | – |
+| 11 | Brunnen | 200–500 S, ungeeignet bis ca. ×10 | Startprojekt: 500 S je Brunnen (wie V2), Geländefaktor je Brunnen | – |
+| 12 | Kanal im Fels | 600–1.000 S | 600 S, individueller Preis je Abschnitt | – |
+
+Weitere Umsetzungsentscheidungen:
+- **Migration startprojekt.json (v1 → v2):** Vorlagen-IDs erhalten das Präfix `tpl-` (im JSON hatten Vorlagen
+  `building-26…34`, die sonst mit Instanzen verwechselt werden könnten). Zonen, deren Name „Reserve“ oder
+  „Vicus“ enthält, werden als *Reservefläche, nicht erworben* geführt; das Exerzierplatz-Rechteck als reine
+  Planungszone. `oriels {type,count}` wird zur Liste von Erkergruppen. Fenstergruppen mit Anzahl 0 entfallen.
+  Das Original bleibt als `src/data/startprojekt.json` unverändert.
+- **Pflaster auf der Via principalis:** wie im Startprojekt übernommen (gepflasterter Straßenabschnitt);
+  Pflaster auf Straßen erzeugt keine Warnung. Überlappende Pflasterflächen werden nur einmal berechnet.
+- **Torhaus-Geometrie:** im Plan innen an der Mauer über dem Durchgang, ca. 2 × max(4, Torbreite + 1) Schritt;
+  es wird nur als Torhaus abgerechnet, nie als Gebäude.
+- **Keine Umfriedung:** Tore und Torhäuser bleiben als freie Objekte (blass) sichtbar, werden aber nicht berechnet.
+- **Wohnstandards und Familiengrößen-Schwellen** (kleine Familie ab 3, große ab 5, sehr große ab 7 Personen)
+  sind frei editierbare Planungsannahmen, keine DSA-Regel. Startprojekt: keine Haushalte, Familienstand
+  „unbekannt“ (nicht „alle unverheiratet“). Das Szenario aus Abschnitt 9 lässt sich als Beispiel einfügen
+  (gekennzeichnet als Planungsannahme) und ergibt 449 Einwohner / 115 Barackenbewohner / 80 Vicus-Häuser.
+- **Hausvorschlag für Haushalte:** platziert erst nach ausdrücklicher Bestätigung (dann kostenwirksam)
+  Häuser samt *nicht erworbener* Parzellen in der Vicus-Reserve; Prüfprotokoll warnt vor Bebauung nicht
+  erworbenen Grundes. Baracken bleiben Reserve.
+- **Kein pauschaler Arbeitslohn, keine laufenden Unterhaltskosten, keine Bewaffnung/Werkzeuge/Tiere** in den
+  Kosten (keine Regelgrundlage). Miete (S. 122) ist nicht in die Grundkosten eingerechnet.
+
+---
+
+## Tests
+
+- `npm test` – 55 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
+  Resize, Drehung, Kopie, Regelvarianten, Wehrmauer, keine Umfriedung, Grundstück Dorf/Wildnis/Reserven, Keller,
+  Hypokaustum, Tragregeln, Familienhaus/Anbau, Bevölkerungsszenario, Kollisionen/Grenzen, NaN/negative Werte,
+  Torüberschneidungen), Migration, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter
+  Einträge, Undo/Redo, CSV/SVG/XLSX-Export.
+- `npm run test:e2e` – 8 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
+  Aktualisierung von Karte/Preis/Summen und Undo/Redo, Drag mit Fangraster, Zoom ändert keine Daten, Vorlage
+  platzieren + Autosave nach Neuladen, ungültiger Import, JSON-Export/Re-Import, Umfriedung umschalten.
+
+---
+
+## Bekannte Einschränkungen (offen)
+
+- Innenraumeditor (Räume, Wände, Türen je Geschoss) noch nicht umgesetzt; die Barackenaufteilung
+  (5 Stuben à 28, 5 Kammern à 8, 4 Weibelzimmer à 10, 60 Gemeinschaft) ist nur als Notiz/Kapazität hinterlegt.
+- Nur Rotation in 90°-Schritten; keine freie Rotation.
+- Umfriedung nur automatisch entlang des rechteckigen Kastellgrundstücks; frei gezeichnete Mauersegmente und
+  automatische Umfriedung erworbener Reserven fehlen noch. Hofmauern/Kanäle sind frei editierbare Linien.
+- Neue Objekte werden mit Standardmaßen angelegt und dann verschoben/bearbeitet (kein Aufziehen per Maus).
+- Keine Druckansicht/PDF; SVG-Export in maßstäblicher Druckgröße (mm) als Ersatz.
+- Persistenz über localStorage (Browser-Kontingent ca. 5 MB, je Browser/Rechner getrennt); IndexedDB noch nicht.
+- `npm audit` meldet eine mittlere Schwachstelle in `uuid` (Abhängigkeit von `exceljs`); betrifft eine hier
+  nicht genutzte Funktion (Puffer-Ausgabe), XLSX wird nur lokal erzeugt.
+
+## Nächste Schritte
+
+1. Innenraumeditor je Geschoss mit Raumflächen, Kapazität und Überdeckungsprüfung Keller/Hypokaustum.
+2. Frei gezeichnete Umfriedungssegmente mit zugeordneten Toröffnungen; Umfriedung erworbener Reserven.
+3. Aufziehen neuer Rechtecke/Linien direkt im Plan, Mehrfach-Resize, Ausrichten/Verteilen.
+4. Druckansicht/PDF, IndexedDB-Persistenz, Projektvergleich je Bauphase.
+5. Erweiterung für Dörfer/Städte: mehrere Grundstücke, Zivilgewerbe, Mieten (S. 122) als optionale Auswertung.
