@@ -141,6 +141,7 @@ function migrateV1(raw: Json): Json {
       depth: z.depth,
       kind: isReserve ? 'reserve' : 'zone',
       purchased: false,
+      income: { ...NO_INCOME },
     };
   });
 
@@ -156,7 +157,7 @@ function migrateV1(raw: Json): Json {
   return {
     id: raw.id ?? newId('projekt'),
     name: raw.name ?? 'Unbenanntes Projekt',
-    schemaVersion: 2,
+    schemaVersion: 3,
     units: { length: 'Schritt', area: 'Rechtschritt' },
     troops: {
       soldiers: raw.troops?.soldiers ?? 0,
@@ -206,6 +207,17 @@ function migrateV1(raw: Json): Json {
   };
 }
 
+const NO_INCOME = { mode: 'keine', amountD: 0, period: 'jahr', note: '' } as const;
+
+/** schemaVersion 2 → 3: Zonen erhalten einen (leeren) Ertragswert. */
+function migrateV2(raw: Json): Json {
+  return {
+    ...raw,
+    schemaVersion: 3,
+    zones: (raw.zones ?? []).map((z: Json) => ({ ...z, income: z.income ?? { ...NO_INCOME } })),
+  };
+}
+
 export class ImportError extends Error {}
 
 /**
@@ -226,6 +238,7 @@ export function loadProject(input: unknown): Project {
   }
   if (version < 1) throw new ImportError(`Unbekannte schemaVersion ${version}.`);
   if (version === 1) data = migrateV1(data);
+  if (data.schemaVersion === 2) data = migrateV2(data);
   const result = projectSchema.safeParse(data);
   if (!result.success) {
     const issues = result.error.issues

@@ -4,6 +4,7 @@ import { footprintRect, gateCenter, gatehouseRect, gateInterval, niceLength } fr
 import { RULE_META, getRuleValue, SOURCE_RULES, VARIANT_INFO } from '../rules/source';
 import { populationSummary } from '../population/population';
 import { projectIssues } from '../rules/checks';
+import { incomeSummary, zoneAnnualIncomeD } from '../rules/income';
 
 /** Reine Exportfunktionen (ohne DOM), testbar in Node. */
 
@@ -186,12 +187,17 @@ export async function buildXlsx(p: Project): Promise<ArrayBuffer> {
     if (k.startsWith('Gesamt') || k.startsWith('Budget')) r.font = bold;
   }
   sum.addRow([]);
-  sum.addRow(['Bauphase', 'Kosten', 'kumuliert']).font = bold;
+  sum.addRow(['Bauphase', 'Gebäude', 'Infrastruktur', 'Grundstück', 'Summe', 'mit Reserve', 'kumuliert', 'bezahlt']).font = bold;
   for (const ph of s.byPhase) {
-    const r = sum.addRow([ph.phase, ph.totalD, ph.cumulativeD]);
-    r.getCell(2).numFmt = D;
-    r.getCell(3).numFmt = D;
+    const r = sum.addRow([ph.phase, ph.buildingsD, ph.infrastructureD, ph.landD, ph.totalD, ph.withReserveD, ph.cumulativeD, ph.paidD]);
+    for (let i = 2; i <= 8; i++) r.getCell(i).numFmt = D;
   }
+  for (let i = 3; i <= 8; i++) sum.getColumn(i).width = 16;
+  const inc = incomeSummary(p, s.totalD);
+  sum.addRow([]);
+  const ir = sum.addRow(['Erträge aus Zonen pro Jahr (Planungsannahme)', inc.annualD]);
+  ir.getCell(2).numFmt = D;
+  if (inc.paybackYears !== null) sum.addRow(['Kosten gedeckt nach (Jahren)', Math.round(inc.paybackYears * 10) / 10]);
   const pop = populationSummary(p);
   sum.addRow([]);
   sum.addRow(['Truppenstärke', pop.troopsTotal]);
@@ -236,6 +242,22 @@ export async function buildXlsx(p: Project): Promise<ArrayBuffer> {
     r.getCell(9).numFmt = '#,##0.00';
   }
 
+  const zs = wb.addWorksheet('Zonen und Erträge');
+  zs.columns = [
+    { header: 'ID', width: 16 }, { header: 'Name', width: 28 }, { header: 'Art', width: 10 }, { header: 'Fläche (RS)', width: 12 },
+    { header: 'erworben', width: 9 }, { header: 'Ertragsart', width: 16 }, { header: 'Betrag (D)', width: 12 }, { header: 'Zeitraum', width: 10 },
+    { header: 'Ertrag pro Jahr (D)', width: 16 }, { header: 'Notiz', width: 36 },
+  ];
+  zs.getRow(1).font = bold;
+  for (const z of p.zones) {
+    const modeLabel = z.income.mode === 'pauschal' ? 'pauschal' : z.income.mode === 'proRechtschritt' ? 'je Rechtschritt' : 'kein Ertrag';
+    const r = zs.addRow([z.id, z.name, z.kind, z.width * z.depth, z.purchased ? 'ja' : 'nein', modeLabel, z.income.amountD, z.income.period === 'monat' ? 'Monat' : 'Jahr', zoneAnnualIncomeD(z), z.income.note]);
+    r.getCell(9).numFmt = '#,##0.00';
+  }
+  const zt = zs.addRow(['', 'Summe', '', '', '', '', '', '', inc.annualD, 'Planungsannahme, keine DSA-Regel']);
+  zt.font = bold;
+  zt.getCell(9).numFmt = '#,##0.00';
+
   const is = wb.addWorksheet('Infrastruktur');
   is.columns = [{ width: 34 }, { width: 18 }, { width: 40 }];
   const land = landSummary(p);
@@ -244,6 +266,7 @@ export async function buildXlsx(p: Project): Promise<ArrayBuffer> {
     ['Kastell Breite × Tiefe (Schritt)', `${p.site.width} × ${p.site.depth}`],
     ['Grundstückslage', p.site.landType],
     ['Preisposition', p.site.pricePosition],
+    ['Eigener Bodenpreis (S/Rechtschritt)', typeof p.site.customPricePerAreaS === 'number' ? p.site.customPricePerAreaS : 'aus Regelspanne'],
     ['Erworbene Fläche (Rechtschritt)', land.purchasedArea],
     ['Bodenpreis (S/Rechtschritt)', land.pricePerAreaS],
     ['Erwerbsnebenkosten (D)', p.site.acquisitionExtrasD],

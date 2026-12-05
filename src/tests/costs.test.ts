@@ -234,6 +234,17 @@ describe('Grundstück', () => {
     });
     close(summarize(q).landD, 1250);
   });
+  it('direkter Bodenpreis ersetzt die Spanne (1.000 RS × 20 S = 2.000 D)', () => {
+    const q = produce(p, (d) => {
+      d.site.width = 100;
+      d.site.depth = 10;
+      d.site.landType = 'Dorf';
+      d.site.customPricePerAreaS = 20;
+    });
+    close(summarize(q).landD, 2000);
+    const back = produce(q, (d) => void (d.site.customPricePerAreaS = null));
+    close(summarize(back).landD, 1250);
+  });
   it('19.200 Rechtschritt echte Wildnis = 0 D, Reserven ungekauft = 0', () => {
     const l = landSummary(p);
     expect(l.purchasedArea).toBe(19200);

@@ -6,6 +6,7 @@ import { costLines, summarize, type CostLine, type CostSummary } from '../rules/
 import { projectIssues, type Issue } from '../rules/checks';
 import { populationSummary, type PopulationSummary } from '../population/population';
 import { saveProject } from './storage';
+import { incomeSummary, type IncomeSummary } from '../rules/income';
 
 export type SelectionKind =
   | 'building'
@@ -60,6 +61,7 @@ export interface Derived {
   summary: CostSummary;
   issues: Issue[];
   population: PopulationSummary;
+  income: IncomeSummary;
 }
 
 interface Ctx {
@@ -90,9 +92,11 @@ export function StoreProvider({ initial, initialMessage, children }: { initial: 
   // Abgeleitete Daten: eine zentrale Berechnung für alle Ansichten.
   const derived = useMemo<Derived>(() => {
     const lines = costLines(project);
+    const summary = summarize(project, lines);
     return {
       lines,
-      summary: summarize(project, lines),
+      summary,
+      income: incomeSummary(project, summary.totalD),
       issues: projectIssues(project),
       population: populationSummary(project),
     };

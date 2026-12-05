@@ -242,3 +242,8 @@ table.grid td .field { min-width: 60px; }
   .budget { margin-left: 0; }
   .project-name { width: 100%; }
 }
+
+/* Kosten nach Bauphase */
+tr.phase-head td { background: var(--panel-alt, rgba(0, 0, 0, 0.05)); padding-top: 6px; }
+td.nowrap { white-space: nowrap; }
+.cost-tab .btn-row { margin-bottom: 6px; }

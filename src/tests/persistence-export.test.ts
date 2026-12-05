@@ -24,7 +24,7 @@ class MemStorage implements StorageLike {
 describe('Migration und Import', () => {
   it('migriert startprojekt.json (v1) auf schemaVersion 2 ohne Datenverlust', () => {
     const p = createStartProject();
-    expect(p.schemaVersion).toBe(2);
+    expect(p.schemaVersion).toBe(3);
     expect(p.templates).toHaveLength(9);
     expect(p.zones.filter((z) => z.kind === 'reserve')).toHaveLength(2);
     expect(p.zones.every((z) => !z.purchased)).toBe(true);
@@ -145,7 +145,7 @@ describe('Exporte', () => {
     const ExcelJS = (await import('exceljs')).default;
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buf);
-    expect(wb.worksheets.map((w) => w.name)).toEqual(['Zusammenfassung', 'Gebäude', 'Kostenpositionen', 'Infrastruktur', 'Regelpreise', 'Bevölkerung', 'Prüfprotokoll']);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['Zusammenfassung', 'Gebäude', 'Kostenpositionen', 'Zonen und Erträge', 'Infrastruktur', 'Regelpreise', 'Bevölkerung', 'Prüfprotokoll']);
     expect(wb.getWorksheet('Gebäude')!.rowCount).toBe(26);
     const total = wb.getWorksheet('Zusammenfassung')!.getRow(7).getCell(2).value;
     expect(total).toBeCloseTo(34832);

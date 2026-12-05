@@ -8,7 +8,7 @@
  *   und werden mit `silverPerDucat` umgerechnet. Felder mit Suffix `S` sind Silbertaler.
  */
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export type Material =
   | 'Bretterbau'
@@ -231,12 +231,24 @@ export interface Road extends Rect {
 
 export type ZoneKind = 'zone' | 'reserve';
 
+/**
+ * Ertragswert einer Zone (z. B. Untervermietung, Pacht). Reine Planungsannahme – keine DSA-Regel.
+ * Beträge in Dukaten je gewähltem Zeitraum.
+ */
+export interface ZoneIncome {
+  mode: 'keine' | 'pauschal' | 'proRechtschritt';
+  amountD: number;
+  period: 'jahr' | 'monat';
+  note: string;
+}
+
 export interface Zone extends Rect {
   id: string;
   name: string;
   kind: ZoneKind;
   /** Nur für Reserven relevant: erworben → Grundstückskosten */
   purchased: boolean;
+  income: ZoneIncome;
 }
 
 export interface Parcel extends Rect {
@@ -254,6 +266,8 @@ export interface Site {
   landType: LandType;
   /** 0–1 innerhalb der Regelspanne */
   pricePosition: number;
+  /** Eigener Bodenpreis in Silbertaler je Rechtschritt; gesetzt ersetzt er die Regelspanne (Nutzerabweichung) */
+  customPricePerAreaS?: number | null;
   /** zusätzlich erworbene Fläche ohne Geometrie, Rechtschritt */
   additionalLandArea: number;
   /** Geschenke/Erwerbsnebenkosten, Dukaten */

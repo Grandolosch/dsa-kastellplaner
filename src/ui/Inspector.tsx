@@ -9,6 +9,8 @@ import { enclosureGeometry, polylineLength, rectArea, sideLength, footprintRect,
 import { enclosurePricePerStepS, gatehouseCostS, landPricePerAreaS, landSummary, sideLabel, sToD, isActive } from '../rules/costs';
 import { newId } from '../domain/defaults';
 import { IssueList } from './IssueList';
+import { PhaseSelect } from './PhaseSelect';
+import { zoneAnnualIncomeD } from '../rules/income';
 
 export function Inspector() {
   const { project: p, selection } = useStore();
@@ -57,6 +59,12 @@ function Overview() {
           <tr className="sum"><td>Gesamt</td><td data-testid="overview-total">{formatD(s.totalD)}</td></tr>
           <tr><td>Reserve ({formatNum(p.reserveFraction * 100)} %)</td><td>{formatD(s.reserveD)}</td></tr>
           <tr className="sum"><td>Budget</td><td>{formatD(s.budgetD)}</td></tr>
+          {derived.income.annualD > 0 && (
+            <>
+              <tr><td>Erträge aus Zonen pro Jahr</td><td>{formatD(derived.income.annualD)}</td></tr>
+              <tr><td>Kosten gedeckt nach</td><td>{formatNum(Math.round(derived.income.paybackYears! * 10) / 10)} Jahren</td></tr>
+            </>
+          )}
         </tbody>
       </table>
       <div className="kv">
@@ -91,10 +99,9 @@ function MultiSelection({ items }: { items: SelectionItem[] }) {
             options={[{ value: '', label: '– wählen –' }, ...BUILDING_STATUSES.map((s) => ({ value: s, label: s }))]}
             onChange={(v) => v && update((d) => { for (const b of d.buildings) if (buildingIds.includes(b.id)) b.status = v as typeof b.status; })}
           />
-          <SelectField
+          <PhaseSelect
             label="Bauphase für alle Gebäude"
-            value={'' as string}
-            options={[{ value: '', label: '– wählen –' }, ...p.phases.map((ph) => ({ value: ph.name, label: ph.name }))]}
+            value={(() => { const ph = new Set(p.buildings.filter((b) => buildingIds.includes(b.id)).map((b) => b.phase)); return ph.size === 1 ? [...ph][0] : ''; })()}
             onChange={(v) => v && update((d) => { for (const b of d.buildings) if (buildingIds.includes(b.id)) b.phase = v; })}
           />
           <button className="danger" onClick={() => { update((d) => { d.buildings = d.buildings.filter((b) => !buildingIds.includes(b.id)); }); select(null); }}>
@@ -128,8 +135,28 @@ export function SiteEditor() {
         </div>
         <div className="kv"><span>Fläche</span><span>{formatArea(land.siteArea)}</span></div>
         <SelectField label="Lage (Bodenpreis)" value={p.site.landType} options={LAND_TYPES} onChange={(v) => u('site-lt')((d) => void (d.site.landType = v))} title="S. 121–124" testId="land-type" />
-        <NumberField label={`Preisposition in der Spanne ${min}–${max} S`} percent min={0} max={1} value={p.site.pricePosition} onChange={(v) => u('site-pp')((d) => void (d.site.pricePosition = v))} title="0 % = Minimum, 100 % = Maximum" />
-        <div className="kv"><span>Bodenpreis</span><span>{formatNum(landPricePerAreaS(p))} S/Rechtschritt</span></div>
+        <SelectField
+          label="Bodenpreis festlegen"
+          value={typeof p.site.customPricePerAreaS === 'number' ? 'direkt' : 'spanne'}
+          options={[
+            { value: 'spanne', label: 'Position in der Regelspanne (%)' },
+            { value: 'direkt', label: 'direkter Wert (S je Rechtschritt)' },
+          ]}
+          onChange={(v) => u('site-pm')((d) => void (d.site.customPricePerAreaS = v === 'direkt' ? landPricePerAreaS(p) : null))}
+          testId="land-price-mode"
+        />
+        {typeof p.site.customPricePerAreaS === 'number' ? (
+          <>
+            <NumberField label="Bodenpreis" unit="S/Rechtschritt" min={0} value={p.site.customPricePerAreaS} onChange={(v) => u('site-cp')((d) => void (d.site.customPricePerAreaS = v))} title={`Regelspanne ${min}–${max} S (S. 121–124); 10 S = 1 D`} testId="land-price-direct" />
+            <div className="kv"><span>entspricht</span><span data-testid="land-price">{formatNum(landPricePerAreaS(p))} S = {formatNum(p.site.customPricePerAreaS / 10)} D/Rechtschritt</span></div>
+            {(p.site.customPricePerAreaS < min || p.site.customPricePerAreaS > max) && (
+              <p className="hint warn small">Eigener Wert liegt außerhalb der Regelspanne {min}–{max} S (Abweichung von der Quelle).</p>
+            )}
+          </>
+        ) : (
+          <NumberField label={`Preisposition in der Spanne ${min}–${max} S`} percent min={0} max={1} value={p.site.pricePosition} onChange={(v) => u('site-pp')((d) => void (d.site.pricePosition = v))} title="0 % = Minimum, 100 % = Maximum" />
+        )}
+        {typeof p.site.customPricePerAreaS !== 'number' && <div className="kv"><span>Bodenpreis</span><span data-testid="land-price">{formatNum(landPricePerAreaS(p))} S/Rechtschritt</span></div>}
         <NumberField label="Zusätzlich erworbene Fläche (ohne Geometrie)" unit="Rechtschritt" min={0} value={p.site.additionalLandArea} onChange={(v) => u('site-add')((d) => void (d.site.additionalLandArea = v))} />
         <NumberField label="Geschenke / Erwerbsnebenkosten" unit="D" min={0} value={p.site.acquisitionExtrasD} onChange={(v) => u('site-ex')((d) => void (d.site.acquisitionExtrasD = v))} title="In einer Baronie mindestens etwa in Höhe des Bodenpreises (S. 121)" />
         <CheckField label="Bürgerrecht erwerben (1 H je Einwohner, S. 122)" checked={p.site.citizenship.enabled} onChange={(v) => u('site-cit')((d) => void (d.site.citizenship.enabled = v))} />
@@ -151,7 +178,7 @@ export function SiteEditor() {
           </div>
         )}
         <div className="grid2">
-          <SelectField label="Bauphase" value={enc.phase} options={p.phases.map((ph) => ph.name)} onChange={(v) => u('enc-ph')((d) => void (d.infrastructure.enclosure.phase = v))} />
+          <PhaseSelect value={enc.phase} onChange={(v) => u('enc-ph')((d) => void (d.infrastructure.enclosure.phase = v))} />
           <SelectField label="Status" value={enc.status} options={BUILDING_STATUSES} onChange={(v) => u('enc-st')((d) => void (d.infrastructure.enclosure.status = v))} />
         </div>
         <div className="kv">
@@ -203,7 +230,7 @@ function GateEditor({ id }: { id: string }) {
       <SelectField label="Seite" value={g.side} options={SIDES.map((s) => ({ value: s, label: sideLabel(s) }))} onChange={(v) => set('side', (x) => { x.side = v; x.offset = Math.min(x.offset, sideLength(p.site, v) - x.width / 2); })} />
       <NumberField label={`Lage der Tormitte (0–${formatNum(len)})`} unit="Schritt" min={0} max={len} value={g.offset} onChange={(v) => set('off', (x) => void (x.offset = v))} title="Nord/Süd: von Westen gemessen; West/Ost: von Norden gemessen" />
       <NumberField label="Breite" unit="Schritt" min={0.5} value={g.width} onChange={(v) => set('w', (x) => void (x.width = v))} title="Standard 3 Schritt (S. 125); Öffnung wird von der Umfriedung abgezogen" />
-      <SelectField label="Bauphase" value={g.phase} options={p.phases.map((ph) => ph.name)} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
+      <PhaseSelect value={g.phase} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
       <CheckField label="Torhaus" checked={!!g.gatehouse} onChange={(v) => set('gh', (x) => void (x.gatehouse = v ? { material: 'Holz', floors: 2 } : null))} title="Wird dem Tor zugeordnet und nicht als normales Gebäude abgerechnet" />
       {g.gatehouse && (
         <div className="grid2">
@@ -239,7 +266,7 @@ function WellEditor({ id }: { id: string }) {
         <NumberField label="Preis" unit="S" min={0} value={w.priceS} onChange={(v) => set('p', (x) => void (x.priceS = v))} title={`Regel: ${p.rules.wellRangeS[0]}–${p.rules.wellRangeS[1]} S je nach Gelände (S. 124)`} />
         <NumberField label="Geländefaktor" min={1} value={w.terrainFactor} onChange={(v) => set('f', (x) => void (x.terrainFactor = v))} title="Ungeeignetes Gelände bis etwa ×10" />
       </div>
-      <SelectField label="Bauphase" value={w.phase} options={p.phases.map((ph) => ph.name)} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
+      <PhaseSelect value={w.phase} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
       <div className="kv"><span>Kosten</span><span>{formatD(sToD(w.priceS * (w.terrainFactor || 1), p.rules))}</span></div>
       <button className="danger" onClick={() => { update((d) => { d.infrastructure.wells = d.infrastructure.wells.filter((x) => x.id !== id); }); select(null); }}>Löschen</button>
     </div>
@@ -271,7 +298,7 @@ function PavingEditor({ id }: { id: string }) {
       <RectFields r={pv} onChange={(k, v) => set(k, (x) => void (x[k] = v))} />
       <div className="grid2">
         <SelectField label="Status" value={pv.status} options={BUILDING_STATUSES} onChange={(v) => set('s', (x) => void (x.status = v))} />
-        <SelectField label="Bauphase" value={pv.phase} options={p.phases.map((ph) => ph.name)} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
+        <PhaseSelect value={pv.phase} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
       </div>
       <div className="kv">
         <span>Fläche</span><span>{formatArea(rectArea(pv))}</span>
@@ -303,7 +330,7 @@ function LineEditor({ id, kind }: { id: string; kind: 'cwall' | 'sewer' }) {
       <TextField label="Name" value={l.name} onChange={(v) => set('n', (x) => void (x.name = v))} />
       <div className="grid2">
         <SelectField label="Status" value={l.status} options={BUILDING_STATUSES} onChange={(v) => set('s', (x) => void (x.status = v))} />
-        <SelectField label="Bauphase" value={l.phase} options={p.phases.map((ph) => ph.name)} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
+        <PhaseSelect value={l.phase} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
       </div>
       {sewer && (
         <div className="grid2">
@@ -353,7 +380,7 @@ function ParcelEditor({ id }: { id: string }) {
       <RectFields r={pa} onChange={(k, v) => set(k, (x) => void (x[k] = v))} />
       <CheckField label="Grund erworben" checked={pa.purchased} onChange={(v) => set('pu', (x) => void (x.purchased = v))} title="Erst erworbene Parzellen verursachen Grundstückskosten (keine Doppelzählung mit erworbenen Reserven)" />
       <SelectField label="Haushalt" value={pa.householdId ?? ''} options={[{ value: '', label: '– keiner –' }, ...p.households.map((h) => ({ value: h.id, label: h.name }))]} onChange={(v) => set('hh', (x) => void (x.householdId = v || undefined))} />
-      <SelectField label="Bauphase" value={pa.phase} options={p.phases.map((ph) => ph.name)} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
+      <PhaseSelect value={pa.phase} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
       <div className="kv">
         <span>Parzellenfläche</span><span>{formatArea(area)}</span>
         <span>bebaut</span><span>{formatArea(built)}</span>
@@ -381,6 +408,43 @@ function ZoneEditor({ id }: { id: string }) {
       )}
       <RectFields r={z} onChange={(k, v) => set(k, (x) => void (x[k] = v))} />
       <div className="kv"><span>Fläche</span><span>{formatArea(rectArea(z))}</span></div>
+      <Section title="Ertragswert (z. B. Untervermietung, Pacht)">
+        <SelectField
+          label="Berechnung"
+          value={z.income.mode}
+          options={[
+            { value: 'keine', label: 'kein Ertrag' },
+            { value: 'pauschal', label: 'Pauschalbetrag' },
+            { value: 'proRechtschritt', label: 'Betrag je Rechtschritt' },
+          ]}
+          onChange={(v) => set('im', (x) => void (x.income.mode = v))}
+          testId="zone-income-mode"
+        />
+        {z.income.mode !== 'keine' && (
+          <>
+            <div className="grid2">
+              <NumberField
+                label={z.income.mode === 'pauschal' ? 'Betrag' : 'Betrag je Rechtschritt'}
+                unit="D"
+                min={0}
+                value={z.income.amountD}
+                onChange={(v) => set('ia', (x) => void (x.income.amountD = v))}
+                testId="zone-income-amount"
+              />
+              <SelectField label="Zeitraum" value={z.income.period} options={[{ value: 'jahr', label: 'pro Jahr' }, { value: 'monat', label: 'pro Monat' }]} onChange={(v) => set('ip', (x) => void (x.income.period = v))} />
+            </div>
+            <TextField label="Notiz (Mieter, Nutzung)" value={z.income.note} onChange={(v) => set('in', (x) => void (x.income.note = v))} />
+          </>
+        )}
+        <div className="kv">
+          <span>Ertrag pro Jahr</span><span data-testid="zone-income-year">{formatD(zoneAnnualIncomeD(z))}</span>
+          <span>Ertrag pro Monat</span><span>{formatD(zoneAnnualIncomeD(z) / 12)}</span>
+        </div>
+        <p className="muted small">Eigene Planungsannahme, keine DSA-Regel. Wird getrennt von den Baukosten ausgewiesen.</p>
+        {z.kind === 'reserve' && !z.purchased && z.income.mode !== 'keine' && (
+          <div className="hint warn">Der Grund dieser Reserve ist nicht erworben – Vermietung setzt in der Regel Besitz voraus.</div>
+        )}
+      </Section>
       <button className="danger" onClick={() => { update((d) => { d.zones = d.zones.filter((x) => x.id !== id); }); select(null); }}>Löschen</button>
     </div>
   );

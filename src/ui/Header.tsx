@@ -6,9 +6,11 @@ import { saveProject } from '../state/storage';
 import { buildingsCsv, buildXlsx, costLinesCsv, projectToJson, renderPlanSvg } from '../export/exporters';
 import { downloadBlob, downloadText, safeFilename, svgToPng } from '../export/download';
 import { CheckField, NumberField, SelectField } from './controls';
+import { useCreatePhase } from './PhaseSelect';
 
 export function Header() {
   const { project: p, derived, update, undo, redo, canUndo, canRedo, replace, notify } = useStore();
+  const createPhase = useCreatePhase();
   const fileRef = useRef<HTMLInputElement>(null);
   const [menu, setMenu] = useState<'export' | 'settings' | null>(null);
   const [exportOpt, setExportOpt] = useState({ mode: 'preview' as 'preview' | 'print', scaleDenominator: 500, pxPerStep: 8, includeReserves: true, labels: true });
@@ -96,11 +98,19 @@ export function Header() {
       <div className="btn-group">
         <label className="inline">
           Bauphase
-          <select value={p.settings.phaseFilter ?? ''} onChange={(e) => update((d) => void (d.settings.phaseFilter = e.target.value || null))} aria-label="Planansicht nach Bauphase filtern">
+          <select value={p.settings.phaseFilter ?? ''} onChange={(e) => {
+            if (e.target.value === '__neue_phase__') {
+              const name = createPhase();
+              if (name) update((d) => void (d.settings.phaseFilter = name));
+              return;
+            }
+            update((d) => void (d.settings.phaseFilter = e.target.value || null));
+          }} aria-label="Planansicht nach Bauphase filtern">
             <option value="">alle</option>
             {p.phases.map((ph) => (
               <option key={ph.id} value={ph.name}>{ph.name}</option>
             ))}
+            <option value="__neue_phase__">+ Neue Bauphase …</option>
           </select>
         </label>
       </div>

@@ -24,6 +24,7 @@ import {
 } from './mapObjects';
 import { formatNum } from './format';
 import { categoryColor } from './colors';
+import { zoneAnnualIncomeD } from '../rules/income';
 
 interface Camera {
   /** Weltkoordinate der linken oberen Bildschirmecke */
@@ -322,6 +323,7 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
                 <text x={z.x + 1} y={z.y + 1 + fontSize} fontSize={fontSize} className="zone-label">
                   {z.name}
                   {z.kind === 'reserve' ? (z.purchased ? ' – erworben' : ' – nicht erworben, nicht bebaut') : ''}
+                  {zoneAnnualIncomeD(z) > 0 ? ` · Ertrag ${formatNum(Math.round(zoneAnnualIncomeD(z) * 100) / 100)} D/Jahr` : ''}
                 </text>
               )}
             </g>
@@ -354,6 +356,7 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
                 <text x={z.x + 1} y={z.y + 1 + fontSize} fontSize={fontSize} className="zone-label">
                   {z.name}
                   {z.kind === 'reserve' ? (z.purchased ? ' – erworben' : ' – nicht erworben, nicht bebaut') : ''}
+                  {zoneAnnualIncomeD(z) > 0 ? ` · Ertrag ${formatNum(Math.round(zoneAnnualIncomeD(z) * 100) / 100)} D/Jahr` : ''}
                 </text>
               )}
             </g>

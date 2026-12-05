@@ -167,6 +167,8 @@ export function enclosurePricePerStepS(p: Project): number {
 }
 
 export function landPricePerAreaS(p: Project): number {
+  const custom = p.site.customPricePerAreaS;
+  if (typeof custom === 'number' && Number.isFinite(custom) && custom >= 0) return custom;
   const range = p.rules.landRangeS[p.site.landType] ?? [0, 0];
   const pos = Math.min(1, Math.max(0, Number.isFinite(p.site.pricePosition) ? p.site.pricePosition : 0));
   return num(range[0]) + pos * (num(range[1]) - num(range[0]));
@@ -469,7 +471,21 @@ export interface CostSummary {
   existingD: number;
   plannedD: number;
   byCategoryD: Record<string, number>;
-  byPhase: { phase: string; totalD: number; existingD: number; plannedD: number; cumulativeD: number; paidD: number }[];
+  byPhase: PhaseSummary[];
+}
+
+export interface PhaseSummary {
+  phase: string;
+  buildingsD: number;
+  infrastructureD: number;
+  landD: number;
+  totalD: number;
+  /** Phasenkosten inkl. anteiliger Kostenreserve (gleicher Prozentsatz wie gesamt) */
+  withReserveD: number;
+  existingD: number;
+  plannedD: number;
+  cumulativeD: number;
+  paidD: number;
 }
 
 export function summarize(p: Project, lines: CostLine[] = costLines(p)): CostSummary {
@@ -491,7 +507,11 @@ export function summarize(p: Project, lines: CostLine[] = costLines(p)): CostSum
     cumulative += totalPhaseD;
     return {
       phase,
+      buildingsD: sum((l) => l.phase === phase && l.group === 'Gebäude'),
+      infrastructureD: sum((l) => l.phase === phase && l.group === 'Infrastruktur'),
+      landD: sum((l) => l.phase === phase && l.group === 'Grundstück'),
       totalD: totalPhaseD,
+      withReserveD: totalPhaseD * (1 + reserveFraction),
       existingD: sum((l) => l.phase === phase && l.status === 'bestehend'),
       plannedD: sum((l) => l.phase === phase && l.status === 'geplant'),
       cumulativeD: cumulative,

@@ -73,7 +73,7 @@ const rules = z.object({
 export const projectSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
-  schemaVersion: z.literal(2),
+  schemaVersion: z.literal(3),
   units: z.object({ length: z.literal('Schritt'), area: z.literal('Rechtschritt') }),
   troops: z.object({ soldiers: nn, weibel: nn, captains: nn, companies: nn }),
   familyStatusKnown: z.boolean(),
@@ -114,6 +114,7 @@ export const projectSchema = z.object({
     depth: nn,
     landType: z.enum(LAND_TYPES as [string, ...string[]]),
     pricePosition: z.number().min(0).max(1),
+    customPricePerAreaS: nn.nullable().optional(),
     additionalLandArea: nn,
     acquisitionExtrasD: nn,
     citizenship: z.object({ enabled: z.boolean(), townInhabitants: nn }),
@@ -171,7 +172,19 @@ export const projectSchema = z.object({
   }),
   roads: z.array(z.object({ id: z.string(), name: z.string(), ...rect })),
   zones: z.array(
-    z.object({ id: z.string(), name: z.string(), ...rect, kind: z.enum(['zone', 'reserve']), purchased: z.boolean() }),
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      ...rect,
+      kind: z.enum(['zone', 'reserve']),
+      purchased: z.boolean(),
+      income: z.object({
+        mode: z.enum(['keine', 'pauschal', 'proRechtschritt']),
+        amountD: nn,
+        period: z.enum(['jahr', 'monat']),
+        note: z.string(),
+      }),
+    }),
   ),
   parcels: z.array(
     z.object({

@@ -217,7 +217,7 @@ export function Sidebar() {
           <button
             onClick={() => {
               const id = newId('zone');
-              update((d) => void d.zones.push({ id, name: 'Neue Zone', x: center.x - 10, y: center.y - 10, width: 20, depth: 20, kind: 'zone', purchased: false }));
+              update((d) => void d.zones.push({ id, name: 'Neue Zone', x: center.x - 10, y: center.y - 10, width: 20, depth: 20, kind: 'zone', purchased: false, income: { mode: 'keine', amountD: 0, period: 'jahr', note: '' } }));
               select({ kind: 'zone', id });
             }}
           >

@@ -112,3 +112,32 @@ test('Umfriedung umschalten ändert Infrastrukturkosten', async ({ page }) => {
   await page.getByTestId('enclosure-type').selectOption('Keine');
   await expect(page.getByTestId('header-total')).toHaveText(`${(34832 - 3782 + 750).toLocaleString('de-DE')},00 D`);
 });
+
+test('Zone mit Ertrag; Kosten nach Bauphase; neue Bauphase anlegen', async ({ page }) => {
+  await fresh(page);
+  await page.getByRole('button', { name: '+ Zone/Reserve' }).click();
+  await page.getByTestId('zone-income-mode').selectOption('pauschal');
+  await page.getByTestId('zone-income-amount').fill('120');
+  await expect(page.getByTestId('zone-income-year')).toHaveText('120,00 D');
+
+  await page.getByTestId('tab-kosten').click();
+  await expect(page.getByTestId('income-total')).toHaveText('120,00 D');
+  await expect(page.getByTestId('phase-cost-table')).toBeVisible();
+  await expect(page.getByTestId('phase-cost-table').locator('tr.sum td').nth(4)).toHaveText('34.832,00 D');
+
+  page.once('dialog', (d) => d.accept('Ausbau'));
+  await page.getByTestId('cost-new-phase').click();
+  await expect(page.getByTestId('phase-cost-table')).toContainText('Ausbau');
+  // Baukosten bleiben unberührt
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
+});
+
+test('Bodenpreis direkt eingeben', async ({ page }) => {
+  await fresh(page);
+  await page.getByRole('button', { name: 'Grundstück & Umfriedung' }).first().click();
+  await page.getByTestId('land-price-mode').selectOption('direkt');
+  await page.getByTestId('land-price-direct').fill('5');
+  await expect(page.getByTestId('land-price')).toHaveText('5 S = 0,5 D/Rechtschritt');
+  // 19.200 RS × 5 S = 9.600 D zusätzlich
+  await expect(page.getByTestId('header-total')).toHaveText('44.432,00 D');
+});

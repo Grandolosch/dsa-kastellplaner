@@ -9,6 +9,7 @@ import { CATEGORY_LABELS } from './colors';
 import { footprintRect } from '../geometry/geometry';
 import { newId } from '../domain/defaults';
 import { IssueList } from './IssueList';
+import { PhaseSelect } from './PhaseSelect';
 
 export function BuildingEditor({ b }: { b: Building }) {
   const { project: p, derived, update, select, notify } = useStore();
@@ -53,7 +54,7 @@ export function BuildingEditor({ b }: { b: Building }) {
         <div className="grid2">
           <SelectField label="Kategorie" value={b.category} options={categories.map((k) => ({ value: k, label: CATEGORY_LABELS[k] ?? k }))} onChange={(v) => set((x) => void (x.category = v), 'cat')} />
           <SelectField label="Status" value={b.status} options={BUILDING_STATUSES} onChange={(v) => set((x) => void (x.status = v), 'status')} title="geplant / bestehend (bereits entstanden) / abgewählt (nicht berechnet)" testId="b-status" />
-          <SelectField label="Bauphase" value={b.phase} options={Array.from(new Set([...p.phases.map((ph) => ph.name), b.phase]))} onChange={(v) => set((x) => void (x.phase = v), 'phase')} />
+          <PhaseSelect value={b.phase} onChange={(v) => set((x) => void (x.phase = v), 'phase')} />
           {parent ? (
             <div className="field"><label>Anbau an</label><button className="link" onClick={() => select({ kind: 'building', id: parent.id })}>{parent.name}</button></div>
           ) : <div />}

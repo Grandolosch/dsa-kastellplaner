@@ -1,0 +1,45 @@
+import { useStore } from '../state/store';
+import { SelectField } from './controls';
+import { newId } from '../domain/defaults';
+
+const NEW = '__neue_phase__';
+
+/** Fragt nach einem Namen und legt eine neue Bauphase an. Liefert den Namen oder null. */
+export function useCreatePhase() {
+  const { project, update, notify } = useStore();
+  return (): string | null => {
+    const raw = window.prompt('Name der neuen Bauphase (z. B. „Vicus I“, „Familienanbauten“):', '');
+    const name = raw?.trim();
+    if (!name) return null;
+    if (project.phases.some((ph) => ph.name === name)) {
+      notify(`Bauphase „${name}“ gibt es bereits – sie wird verwendet.`);
+      return name;
+    }
+    const id = newId('phase');
+    update((d) => void d.phases.push({ id, name, paidD: 0 }));
+    notify(`Bauphase „${name}“ angelegt.`);
+    return name;
+  };
+}
+
+/** Auswahl der Bauphase mit Eintrag „+ Neue Bauphase …“. */
+export function PhaseSelect({ value, onChange, label = 'Bauphase' }: { value: string; onChange: (name: string) => void; label?: string }) {
+  const { project } = useStore();
+  const create = useCreatePhase();
+  const names = project.phases.map((ph) => ph.name);
+  if (value && !names.includes(value)) names.push(value);
+  return (
+    <SelectField
+      label={label}
+      value={value}
+      options={[...names.map((n) => ({ value: n, label: n })), { value: NEW, label: '+ Neue Bauphase …' }]}
+      onChange={(v) => {
+        if (v === NEW) {
+          const name = create();
+          if (name) onChange(name);
+        } else onChange(v);
+      }}
+      title="Bauphase wählen oder neu anlegen"
+    />
+  );
+}

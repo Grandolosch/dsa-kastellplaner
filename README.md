@@ -141,19 +141,33 @@ Weitere Umsetzungsentscheidungen:
   erworbenen Grundes. Baracken bleiben Reserve.
 - **Kein pauschaler Arbeitslohn, keine laufenden Unterhaltskosten, keine Bewaffnung/Werkzeuge/Tiere** in den
   Kosten (keine Regelgrundlage). Miete (S. 122) ist nicht in die Grundkosten eingerechnet.
+- **Bodenpreis direkt:** Statt der Preisposition in der Regelspanne (0–100 %) kann im Grundstückseditor ein
+  eigener Bodenpreis in S je Rechtschritt eingetragen werden. Er ersetzt dann die Spanne; liegt er außerhalb,
+  erscheint ein Hinweis (bewusste Abweichung von der Quelle). Zurückschalten stellt die Spanne wieder her.
+- **Kosten nach Bauphase:** Der Kostenreiter zeigt je Bauphase Gebäude / Infrastruktur / Grundstück, Summe,
+  Summe mit Reserve, kumuliert, bezahlt und offen; die Positionsliste lässt sich nach Bauphase (mit
+  Zwischensummen) oder nach Kostengruppe gliedern. Neue Bauphasen entstehen über „+ Neue Bauphase …“ in jeder
+  Phasenauswahl (Gebäude, Infrastruktur, Kopfzeilenfilter, Kostenreiter); im Reiter *Bauphasen* lassen sie sich
+  umbenennen, umsortieren (↑/↓) und – wenn leer – löschen.
+- **Ertragswert von Zonen (Planungsannahme, keine DSA-Regel):** Jede Zone/Reserve kann einen Ertrag haben
+  (z. B. Untervermietung, Pacht) – pauschal oder je Rechtschritt, pro Jahr oder pro Monat. Erträge werden
+  getrennt ausgewiesen (Kostenreiter, Übersicht, Plan-Beschriftung, XLSX-Blatt „Zonen und Erträge“) und nie mit
+  den Baukosten verrechnet; angegeben wird zusätzlich, nach wie vielen Jahren die Kosten gedeckt wären.
+  Projektschema v3; ältere Dateien (v1/v2) werden beim Laden automatisch ohne Ertrag ergänzt.
 
 ---
 
 ## Tests
 
-- `npm test` – 55 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
+- `npm test` – 61 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
   Resize, Drehung, Kopie, Regelvarianten, Wehrmauer, keine Umfriedung, Grundstück Dorf/Wildnis/Reserven, Keller,
   Hypokaustum, Tragregeln, Familienhaus/Anbau, Bevölkerungsszenario, Kollisionen/Grenzen, NaN/negative Werte,
-  Torüberschneidungen), Migration, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter
+  Torüberschneidungen), Kosten je Bauphase, Zonenerträge, direkter Bodenpreis, Migration v1/v2→v3, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter
   Einträge, Undo/Redo, CSV/SVG/XLSX-Export.
-- `npm run test:e2e` – 8 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
+- `npm run test:e2e` – 10 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
   Aktualisierung von Karte/Preis/Summen und Undo/Redo, Drag mit Fangraster, Zoom ändert keine Daten, Vorlage
-  platzieren + Autosave nach Neuladen, ungültiger Import, JSON-Export/Re-Import, Umfriedung umschalten.
+  platzieren + Autosave nach Neuladen, ungültiger Import, JSON-Export/Re-Import, Umfriedung umschalten,
+  Zonenertrag + Kosten nach Bauphase + neue Bauphase, Bodenpreis direkt eingeben.
 
 ---
 

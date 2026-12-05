@@ -9,6 +9,7 @@ import { IssueList } from './IssueList';
 import { ProjectsTab } from './ProjectsTab';
 import { NumberField, TextField } from './controls';
 import { newId } from '../domain/defaults';
+import { useCreatePhase } from './PhaseSelect';
 
 const TABS = [
   ['gebaeude', 'Gebäudeliste'],
@@ -136,7 +137,23 @@ function BuildingTable() {
 function CostsTab() {
   const { project: p, derived, select } = useStore();
   const s = derived.summary;
+  const inc = derived.income;
+  const [view, setView] = useState<'phase' | 'group'>('phase');
   const groups: CostGroup[] = ['Gebäude', 'Infrastruktur', 'Grundstück'];
+  const createPhase = useCreatePhase();
+  const lineRow = (l: (typeof derived.lines)[number]) => (
+    <tr key={l.id} onClick={() => l.refId && l.group === 'Gebäude' && select({ kind: 'building', id: l.refId })}>
+      <td>{l.group}</td>
+      <td>{l.label}</td>
+      <td>{l.phase}</td>
+      <td>{l.status}</td>
+      <td className="num">{formatNum(l.quantity)}</td>
+      <td>{l.unit}</td>
+      <td className="num">{formatNum(l.unitPriceS)}</td>
+      <td className="num">{formatD(sToD(l.amountS, p.rules))}</td>
+      <td className="muted">{l.source}</td>
+    </tr>
+  );
   return (
     <div className="cost-tab">
       <div className="cost-summary">
@@ -152,6 +169,20 @@ function CostsTab() {
             <tr><td>davon geplant</td><td>{formatD(s.plannedD)}</td></tr>
           </tbody>
         </table>
+        <h4>Erträge aus Zonen (Planungsannahme)</h4>
+        {inc.zones.length === 0 ? (
+          <p className="muted small">Noch keine Erträge erfasst. Zone in der Karte anklicken und unter „Ertragswert“ z. B. eine Untervermietung eintragen.</p>
+        ) : (
+          <table className="mini" data-testid="income-summary">
+            <tbody>
+              {inc.zones.map((z) => (
+                <tr key={z.id} onClick={() => select({ kind: 'zone', id: z.id })}><td>{z.name}</td><td>{formatD(z.annualD)}/Jahr</td></tr>
+              ))}
+              <tr className="sum"><td>Summe pro Jahr</td><td data-testid="income-total">{formatD(inc.annualD)}</td></tr>
+              {inc.paybackYears !== null && <tr><td>Kosten (ohne Reserve) gedeckt nach</td><td>{formatNum(Math.round(inc.paybackYears * 10) / 10)} Jahren</td></tr>}
+            </tbody>
+          </table>
+        )}
         <h4>Nach Kostenart</h4>
         <table className="mini">
           <tbody>
@@ -163,34 +194,82 @@ function CostsTab() {
         <p className="muted small">
           Nicht enthalten: Spezialwerkzeuge, Tiere, Bewaffnung, Betriebsmittel, laufender Unterhalt. Wehrbau-Möblierung
           umfasst laut S. 124 Grundproviant für 2 Monate, keine Bewaffnung. Kein gesonderter Arbeitslohn (keine Regelgrundlage).
+          Erträge werden nie mit den Baukosten verrechnet.
         </p>
       </div>
       <div className="table-wrap">
+        <div className="btn-row">
+          <label>
+            Gliederung{' '}
+            <select value={view} onChange={(e) => setView(e.target.value as 'phase' | 'group')} aria-label="Gliederung der Kostenpositionen" data-testid="cost-view">
+              <option value="phase">nach Bauphase</option>
+              <option value="group">nach Kostengruppe</option>
+            </select>
+          </label>
+          <button onClick={createPhase} data-testid="cost-new-phase">+ Neue Bauphase</button>
+        </div>
+        {view === 'phase' && (
+          <table className="grid" data-testid="phase-cost-table">
+            <thead>
+              <tr><th>Bauphase</th><th className="num">Gebäude</th><th className="num">Infrastruktur</th><th className="num">Grundstück</th><th className="num">Summe</th><th className="num">mit Reserve</th><th className="num">kumuliert</th><th className="num">bezahlt</th><th className="num">offen</th></tr>
+            </thead>
+            <tbody>
+              {s.byPhase.map((ph) => (
+                <tr key={ph.phase}>
+                  <td>{ph.phase}</td>
+                  <td className="num">{formatD(ph.buildingsD)}</td>
+                  <td className="num">{formatD(ph.infrastructureD)}</td>
+                  <td className="num">{formatD(ph.landD)}</td>
+                  <td className="num"><strong>{formatD(ph.totalD)}</strong></td>
+                  <td className="num">{formatD(ph.withReserveD)}</td>
+                  <td className="num">{formatD(ph.cumulativeD)}</td>
+                  <td className="num">{formatD(ph.paidD)}</td>
+                  <td className="num">{formatD(Math.max(0, ph.totalD - ph.paidD))}</td>
+                </tr>
+              ))}
+              <tr className="sum">
+                <td>Gesamt</td>
+                <td className="num">{formatD(s.buildingsD)}</td>
+                <td className="num">{formatD(s.infrastructureD)}</td>
+                <td className="num">{formatD(s.landD)}</td>
+                <td className="num"><strong>{formatD(s.totalD)}</strong></td>
+                <td className="num">{formatD(s.budgetD)}</td>
+                <td />
+                <td className="num">{formatD(s.byPhase.reduce((a, x) => a + x.paidD, 0))}</td>
+                <td />
+              </tr>
+            </tbody>
+          </table>
+        )}
         <table className="grid" data-testid="cost-lines">
           <thead>
             <tr><th>Gruppe</th><th>Position</th><th>Phase</th><th>Status</th><th className="num">Menge</th><th>Einheit</th><th className="num">Preis (S/Einheit)</th><th className="num">Betrag</th><th>Quelle</th></tr>
           </thead>
           <tbody>
-            {groups.flatMap((g) =>
-              derived.lines.filter((l) => l.group === g).map((l) => (
-                <tr key={l.id} onClick={() => l.refId && l.group === 'Gebäude' && select({ kind: 'building', id: l.refId })}>
-                  <td>{g}</td>
-                  <td>{l.label}</td>
-                  <td>{l.phase}</td>
-                  <td>{l.status}</td>
-                  <td className="num">{formatNum(l.quantity)}</td>
-                  <td>{l.unit}</td>
-                  <td className="num">{formatNum(l.unitPriceS)}</td>
-                  <td className="num">{formatD(sToD(l.amountS, p.rules))}</td>
-                  <td className="muted">{l.source}</td>
-                </tr>
-              )),
-            )}
+            {view === 'group'
+              ? groups.flatMap((g) => derived.lines.filter((l) => l.group === g).map(lineRow))
+              : s.byPhase.flatMap((ph) => {
+                  const ls = derived.lines.filter((l) => l.phase === ph.phase);
+                  if (ls.length === 0) return [];
+                  return [
+                    <tr key={`h-${ph.phase}`} className="phase-head"><td colSpan={9}><strong>Bauphase: {ph.phase}</strong></td></tr>,
+                    ...groups.flatMap((g) => ls.filter((l) => l.group === g).map(lineRow)),
+                    <tr key={`s-${ph.phase}`} className="sum"><td colSpan={7}>Zwischensumme {ph.phase}</td><td className="num">{formatD(ph.totalD)}</td><td /></tr>,
+                  ];
+                })}
           </tbody>
         </table>
       </div>
     </div>
   );
+}
+
+function movePhase(list: { id: string }[], id: string, dir: -1 | 1): void {
+  const i = list.findIndex((x) => x.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  const [x] = list.splice(i, 1);
+  list.splice(j, 0, x);
 }
 
 function PhasesTab() {
@@ -234,7 +313,13 @@ function PhasesTab() {
                 <td className="num">
                   {phase && <NumberField label="" min={0} value={phase.paidD} onChange={(v) => update((d) => { const x = d.phases.find((y) => y.id === phase.id); if (x) x.paidD = v; }, `paid:${phase.id}`)} title="Buchhaltung: bereits gezahlte Beträge (nicht Teil der Baukosten)" />}
                 </td>
-                <td>
+                <td className="nowrap">
+                  {phase && (
+                    <>
+                      <button className="icon" title="Phase nach oben" disabled={p.phases[0]?.id === phase.id} onClick={() => update((d) => movePhase(d.phases, phase.id, -1))}>↑</button>
+                      <button className="icon" title="Phase nach unten" disabled={p.phases[p.phases.length - 1]?.id === phase.id} onClick={() => update((d) => movePhase(d.phases, phase.id, 1))}>↓</button>
+                    </>
+                  )}
                   {phase && !used && derived.summary.byPhase.find((x) => x.phase === phase.name)?.totalD === 0 && (
                     <button className="icon" title="Leere Phase löschen" onClick={() => update((d) => { d.phases = d.phases.filter((x) => x.id !== phase.id); })}>✕</button>
                   )}
