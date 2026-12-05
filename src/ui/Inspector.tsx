@@ -544,12 +544,14 @@ function RoadEditor({ id }: { id: string }) {
           <NumberField label="Preis" unit="S/Rechtschritt" min={0} value={r.priceS ?? 0} onChange={(v) => set('sp', (x) => void (x.priceS = v))} title="Eigener Preis – keine DSA-Regel (Planungsannahme)" testId="road-price" />
         </div>
       )}
+      <div className="grid2">
+        <PhaseSelect value={r.phase || p.phases[0]?.name || ''} onChange={(v) => set('ph', (x) => void (x.phase = v))} testId="road-phase" />
+        {r.surface && r.surface !== 'unbefestigt' ? (
+          <SelectField label="Status" value={r.status ?? 'geplant'} options={BUILDING_STATUSES} onChange={(v) => set('st', (x) => void (x.status = v))} />
+        ) : <div />}
+      </div>
       {r.surface && r.surface !== 'unbefestigt' && (
         <>
-          <div className="grid2">
-            <PhaseSelect value={r.phase || p.phases[0]?.name || ''} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
-            <SelectField label="Status" value={r.status ?? 'geplant'} options={BUILDING_STATUSES} onChange={(v) => set('st', (x) => void (x.status = v))} />
-          </div>
           <div className="kv">
             <span>Kosten Belag</span>
             <span data-testid="road-cost">{formatD(sToD(derived.lines.find((l) => l.id === `road-${r.id}`)?.amountS ?? 0, p.rules))}</span>

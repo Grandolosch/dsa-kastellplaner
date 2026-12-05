@@ -285,6 +285,8 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
   const issueIds = new Set(derived.issues.filter((i) => i.level !== 'hinweis').map((i) => i.refId));
   const phase = s.phaseFilter;
   const dim = (ph: string | undefined) => (phase && ph !== phase ? 0.2 : 1);
+  // Objekte ohne eigene Phase gehören zur ersten Bauphase
+  const firstPhaseName = p.phases[0]?.name;
 
   const scaleLen = niceLength(110 / cam.scale);
   const scaleBarPx = scaleLen * cam.scale;
@@ -405,7 +407,7 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
 
         {/* Straßen */}
         {p.roads.map((r) => (
-          <g key={r.id} onPointerDown={(e) => startObject(e, 'road', r.id)} className="obj">
+          <g key={r.id} opacity={dim(r.phase || firstPhaseName)} onPointerDown={(e) => startObject(e, 'road', r.id)} className="obj">
             <rect
               x={r.x}
               y={r.y}
@@ -436,7 +438,9 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
         ))}
 
         {/* Umfriedung mit echten Toröffnungen */}
-        <Enclosure p={p} px={px} />
+        <g opacity={dim(p.infrastructure.enclosure.phase || firstPhaseName)}>
+          <Enclosure p={p} px={px} />
+        </g>
 
         {/* Gebäude */}
         {p.buildings.map((b) => (
@@ -865,7 +869,7 @@ function useMapLabels(
     }
     for (const r of p.roads) {
       const owner = toBox(r);
-      reqs.push({ id: r.id, className: 'road-label', owner, lines: [{ text: r.name, scale: 0.9 }], placement: 'along', allowVertical: true, avoid: above(r.id, zOf(r.id), owner) });
+      reqs.push({ id: r.id, className: 'road-label', owner, lines: [{ text: r.name, scale: 0.9 }], placement: 'along', allowVertical: true, avoid: above(r.id, zOf(r.id), owner), opacity: dimOf(r.phase || p.phases[0]?.name) });
     }
     if (showWells) {
       for (const w of p.infrastructure.wells) {

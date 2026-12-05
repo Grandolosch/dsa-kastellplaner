@@ -19,7 +19,10 @@ export function usePlaceTemplate() {
       : findFreeSpot(p, size, { x: 0, y: 0, width: p.site.width, depth: p.site.depth }) ??
         (reserve ? findFreeSpot(p, size, reserve) : null);
     const id = newId('building');
-    update((d) => void instantiateTemplate(d, tplId, spot ?? undefined, {}, id));
+    // in der gerade angezeigten Bauphase anlegen, sonst mit der Phase des Typs
+    const filter = p.settings.phaseFilter;
+    const extra = filter && p.phases.some((x) => x.name === filter) ? { phase: filter } : {};
+    update((d) => void instantiateTemplate(d, tplId, spot ?? undefined, extra, id));
     select({ kind: 'building', id });
     notify(`${tpl.name} platziert${spot ? '' : ' (kein freier Platz gefunden – bitte verschieben)'}.`);
   };

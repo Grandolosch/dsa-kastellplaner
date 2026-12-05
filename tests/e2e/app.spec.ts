@@ -282,3 +282,15 @@ test('Neue Elemente entstehen an der zuletzt angeklickten Stelle', async ({ page
   expect(Math.abs(x + 5 - ax)).toBeLessThanOrEqual(3); // Fangraster
   expect(Math.abs(y + 3 - ay)).toBeLessThanOrEqual(3);
 });
+
+test('Wege und Umfriedung folgen dem Bauphasen-Filter', async ({ page }) => {
+  await fresh(page);
+  const road = page.locator('g.obj', { has: page.locator('title', { hasText: 'Via praetoria' }) });
+  await expect(road).toHaveAttribute('opacity', '1');
+  await page.getByLabel('Planansicht nach Bauphase filtern').selectOption('Erweiterung');
+  await expect(road).toHaveAttribute('opacity', '0.2');
+  // Weg der Phase „Erweiterung“ zuordnen → im Filter wieder voll sichtbar
+  await road.locator('rect').first().click();
+  await page.getByTestId('road-phase').selectOption('Erweiterung');
+  await expect(road).toHaveAttribute('opacity', '1');
+});

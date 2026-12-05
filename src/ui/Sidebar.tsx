@@ -24,7 +24,8 @@ export function Sidebar() {
       (!phase || b.phase === phase) &&
       (!status || b.status === status),
   );
-  const firstPhase = p.phases[0]?.name ?? 'Kastell';
+  // Neue Elemente gehören zur gerade angezeigten Bauphase (Filter in der Kopfzeile), sonst zur ersten
+  const firstPhase = (p.settings.phaseFilter && p.phases.some((x) => x.name === p.settings.phaseFilter) ? p.settings.phaseFilter : null) ?? p.phases[0]?.name ?? 'Kastell';
   const lineById = new Map(derived.lines.map((l) => [l.id, l]));
   const paidLine = (id: string) => {
     const l = lineById.get(`b-${id}`);
@@ -217,7 +218,7 @@ export function Sidebar() {
               const perRow = Math.max(1, Math.floor(base.width / (w + 2)));
               const x = anchor ? around(w, dpt).x : base.x + 1 + (existing % perRow) * (w + 2);
               const y = anchor ? around(w, dpt).y : base.y + 1 + Math.floor(existing / perRow) * (dpt + 2);
-              update((d) => void d.parcels.push({ id, name: `Parzelle ${existing + 1}`, x, y, width: w, depth: dpt, purchased: false, phase: d.phases[1]?.name ?? firstPhase }));
+              update((d) => void d.parcels.push({ id, name: `Parzelle ${existing + 1}`, x, y, width: w, depth: dpt, purchased: false, phase: p.settings.phaseFilter ? firstPhase : d.phases[1]?.name ?? firstPhase }));
               select({ kind: 'parcel', id });
             }}
             title="Vorschlag 180 Rechtschritt (Planungsannahme), in der Vicus-Reserve"
@@ -227,7 +228,7 @@ export function Sidebar() {
           <button
             onClick={() => {
               const id = newId('road');
-              update((d) => void d.roads.push({ id, name: 'Neuer Weg', ...around(20, 3), width: 20, depth: 3 }));
+              update((d) => void d.roads.push({ id, name: 'Neuer Weg', ...around(20, 3), width: 20, depth: 3, phase: firstPhase }));
               select({ kind: 'road', id });
             }}
           >

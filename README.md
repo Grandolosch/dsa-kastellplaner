@@ -177,7 +177,9 @@ Weitere Umsetzungsentscheidungen:
 - **Straßenart:** Jede Straße hat eine Art: *unbefestigt* (kostenfrei, Standard), *gepflastert* (Pflasterpreis wie
   Hofpflaster S. 124–125, folgt der Regelvariante; Überschneidungen mit Pflasterflächen werden nur einmal
   berechnet) oder *eigener Belag* (z. B. Kies, Bohlen) mit eigenem Preis je Rechtschritt (Planungsannahme).
-  Befestigte Straßen haben Bauphase und Status und erscheinen als Kostenposition.
+  Jede Straße hat eine Bauphase (Standard: erste Phase) und wird wie Gebäude und Umfriedung im Bauphasen-Filter
+  ausgeblendet, wenn sie zu einer anderen Phase gehört; befestigte Straßen haben zusätzlich einen Status und
+  erscheinen als Kostenposition. Neue Elemente werden der gerade gefilterten Bauphase zugeordnet.
 - **Einfügen an der Klickstelle:** Der letzte Klick in den Plan wird mit einem orangefarbenen Fadenkreuz markiert.
   Neue Gebäude, Gebäudetypen, Brunnen, Pflaster, Hofmauern, Kanäle, Parzellen, Wege und Zonen entstehen mittig
   an dieser Stelle (auf das Fangraster gesetzt). Ohne Klick gilt wie bisher die Grundstücksmitte bzw. ein freier Platz.
@@ -205,7 +207,7 @@ Weitere Umsetzungsentscheidungen:
   Hypokaustum, Tragregeln, Familienhaus/Anbau, Bevölkerungsszenario, Kollisionen/Grenzen, NaN/negative Werte,
   Torüberschneidungen), Kosten je Bauphase, Zonenerträge, direkter Bodenpreis, Migration v1/v2→v3, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter
   Einträge, Undo/Redo, CSV/SVG/XLSX-Export.
-- `npm run test:e2e` – 18 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
+- `npm run test:e2e` – 19 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
   Aktualisierung von Karte/Preis/Summen und Undo/Redo, Drag mit Fangraster, Zoom ändert keine Daten, Vorlage
   platzieren + Autosave nach Neuladen, ungültiger Import, JSON-Export/Re-Import, Umfriedung umschalten,
   Zonenertrag + Kosten nach Bauphase + neue Bauphase, Bodenpreis direkt eingeben, Pacht aus Bodenpreis,
