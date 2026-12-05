@@ -257,7 +257,11 @@ function CostsTab() {
   const statusOptions = (l: Line) =>
     l.edit?.status === 'full'
       ? [{ value: 'geplant', label: 'geplant' }, { value: 'bestehend', label: 'bestehend' }, { value: 'abgewählt', label: 'abgewählt (entfällt)' }]
-      : [{ value: 'geplant', label: 'geplant' }, { value: 'bestehend', label: l.group === 'Grundstück' ? 'bestehend (bereits erworben)' : 'bestehend' }];
+      : l.edit?.key === 'land'
+        ? [{ value: 'geplant', label: 'geplant' }, { value: 'gekauft', label: 'gekauft' }]
+        : [{ value: 'geplant', label: 'geplant' }, { value: 'bestehend', label: 'bestehend' }];
+  // Grund: intern „bestehend“, angezeigt als „gekauft“
+  const statusValue = (l: Line) => (l.edit?.key === 'land' && l.status === 'bestehend' ? 'gekauft' : l.status);
   const lineRow = (l: Line) => (
     <tr
       key={l.id}
@@ -272,9 +276,9 @@ function CostsTab() {
       <td>{edit && l.edit ? <PhaseSelect label="" value={l.phase} onChange={(v) => setLine(l, 'phase', v)} testId={`line-phase-${l.id}`} /> : l.phase}</td>
       <td>
         {edit && l.edit?.status ? (
-          <SelectField label="" value={l.status} options={statusOptions(l)} onChange={(v) => setLine(l, 'status', v)} testId={`line-status-${l.id}`} />
+          <SelectField label="" value={statusValue(l)} options={statusOptions(l)} onChange={(v) => setLine(l, 'status', v)} testId={`line-status-${l.id}`} />
         ) : (
-          <span title={l.edit && !l.edit.status ? 'Status folgt der Umfriedung bzw. ist nicht getrennt wählbar' : undefined}>{l.status}</span>
+          <span title={l.edit && !l.edit.status ? 'Status folgt der Umfriedung bzw. ist nicht getrennt wählbar' : undefined}>{statusValue(l)}</span>
         )}
       </td>
       <td className="num">{formatNum(l.quantity)}</td>

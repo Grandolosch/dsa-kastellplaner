@@ -302,8 +302,11 @@ export interface Site {
   acquisitionExtrasD: number;
   /** Bauphase für Grunderwerb, Nebenkosten und Bürgerrecht (fehlt = erste Phase) */
   phase?: string;
-  /** „bestehend“ = Grund bereits erworben (fehlt = geplant) */
-  status?: 'geplant' | 'bestehend';
+  /**
+   * „gekauft“ = Grund ist bereits erworben: Grundkosten zählen als bereits entstanden und bezahlt
+   * (fehlt = geplant). „bestehend“ ist die ältere Schreibweise und bedeutet dasselbe.
+   */
+  status?: 'geplant' | 'gekauft' | 'bestehend';
   /** Bürgerrecht (S. 122): 1 Heller je Einwohner der Stadt */
   citizenship: { enabled: boolean; townInhabitants: number };
 }

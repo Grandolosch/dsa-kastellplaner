@@ -6,7 +6,7 @@ import { BUILDING_STATUSES, GROUNDS, LAND_TYPES, ORIEL_TYPES, SIDES, DEFAULT_LEA
 import type { Draft } from 'immer';
 import type { Project } from '../domain/types';
 import { enclosureGeometry, polylineLength, rectArea, sideLength, footprintRect, intersection, unionArea } from '../geometry/geometry';
-import { enclosurePricePerStepS, gatehouseCostS, landPricePerAreaS, landSummary, sideLabel, sToD, isActive } from '../rules/costs';
+import { enclosurePricePerStepS, gatehouseCostS, landBought, landPricePerAreaS, landSummary, sideLabel, sToD, isActive } from '../rules/costs';
 import { newId } from '../domain/defaults';
 import { IssueList } from './IssueList';
 import { PhaseSelect } from './PhaseSelect';
@@ -178,12 +178,18 @@ export function SiteEditor() {
         <div className="grid2">
           <PhaseSelect value={p.site.phase || p.phases[0]?.name || ''} onChange={(v) => u('site-ph')((d) => void (d.site.phase = v))} label="Bauphase Grunderwerb" />
           <SelectField
-            label="Status Grunderwerb"
-            value={p.site.status ?? 'geplant'}
-            options={[{ value: 'geplant', label: 'geplant' }, { value: 'bestehend', label: 'bestehend (bereits erworben)' }]}
+            label="Grund"
+            value={landBought(p) ? 'gekauft' : 'geplant'}
+            options={[{ value: 'geplant', label: 'geplant' }, { value: 'gekauft', label: 'gekauft' }]}
             onChange={(v) => u('site-st')((d) => void (d.site.status = v))}
+            testId="land-status"
           />
         </div>
+        {landBought(p) && (
+          <div className="hint small paid-text">
+            Grund gekauft: Grundkosten, Nebenkosten und Bürgerrecht zählen als bereits entstanden und bezahlt.
+          </div>
+        )}
       </Section>
       <Section title="Umfriedung (automatisch entlang der Grundstücksgrenze)">
         <SelectField label="Art" value={enc.type} options={['Keine', 'Palisade', 'Wehrmauer'] as const} onChange={(v) => u('enc-t')((d) => void (d.infrastructure.enclosure.type = v))} testId="enclosure-type" />

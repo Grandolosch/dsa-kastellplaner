@@ -163,7 +163,7 @@ Weitere Umsetzungsentscheidungen:
 - **Direkt in der Tabelle bearbeiten:** In der Gebäudeliste lassen sich Name, Typ, Status, Bauphase, Lage (X/Y)
   und Maße direkt ändern (abschaltbar über „Direkt in der Tabelle bearbeiten“); in den Kostenpositionen Bauphase
   und Status jeder Position – auch Umfriedung (Palisade/Wehrmauer), Grunderwerb mit Nebenkosten/Bürgerrecht
-  (Status „bestehend“ = Grund bereits erworben) und weitere Infrastruktur (nur Phase). Tore/Torhäuser: Phase
+  (Status „geplant“ oder „gekauft“; gekaufter Grund zählt als bereits entstanden und automatisch als bezahlt) und weitere Infrastruktur (nur Phase). Tore/Torhäuser: Phase
   änderbar, Status folgt der Umfriedung. Jede Änderung ist ein Undo-Schritt. Bei aktiver Sortierung
   bleibt die Zeilenfolge während des Bearbeitens stehen, bis neu sortiert wird.
 - **Zum Objekt springen (⌖):** in Gebäudeliste, Kostenpositionen, Vermietung und Prüfprotokoll (auch Klick auf die
@@ -193,7 +193,7 @@ Weitere Umsetzungsentscheidungen:
 
 ## Tests
 
-- `npm test` – 77 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
+- `npm test` – 78 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
   Resize, Drehung, Kopie, Regelvarianten, Wehrmauer, keine Umfriedung, Grundstück Dorf/Wildnis/Reserven, Keller,
   Hypokaustum, Tragregeln, Familienhaus/Anbau, Bevölkerungsszenario, Kollisionen/Grenzen, NaN/negative Werte,
   Torüberschneidungen), Kosten je Bauphase, Zonenerträge, direkter Bodenpreis, Migration v1/v2→v3, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter

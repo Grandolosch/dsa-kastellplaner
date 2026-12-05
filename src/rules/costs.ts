@@ -429,7 +429,7 @@ export function costLines(p: Project): CostLine[] {
 
   const land = landSummary(p);
   const landPhase = p.site.phase || defaultPhase;
-  const landStatus = p.site.status === 'bestehend' ? 'bestehend' : 'geplant';
+  const landStatus = landBought(p) ? 'bestehend' : 'geplant';
   const landEdit = { key: 'land', status: 'basic' as const };
   lines.push({
     id: 'land',
@@ -522,14 +522,26 @@ export interface PhaseSummary {
   openD: number;
 }
 
+/** Ist der Grund bereits gekauft? */
+export function landBought(p: Project): boolean {
+  return p.site.status === 'gekauft' || p.site.status === 'bestehend';
+}
+
+/** Grunderwerb, Nebenkosten und Bürgerrecht gelten als bezahlt, sobald der Grund gekauft ist */
+export function autoPaid(p: Project, l: CostLine): boolean {
+  return l.edit?.key === 'land' && landBought(p);
+}
+
 /** Bezahlter Betrag einer Kostenposition in Dukaten (begrenzt auf ihren aktuellen Betrag) */
 export function linePaidD(p: Project, l: CostLine): number {
+  if (autoPaid(p, l)) return sToD(l.amountS, p.rules);
   const paid = num(p.payments?.[l.id] ?? 0);
   return Math.max(0, Math.min(paid, sToD(l.amountS, p.rules)));
 }
 
 /** Zahlungsstand einer Kostenposition */
 export function paymentState(p: Project, l: CostLine): 'bezahlt' | 'teilweise' | 'offen' {
+  if (autoPaid(p, l)) return 'bezahlt';
   const amount = sToD(l.amountS, p.rules);
   const paid = num(p.payments?.[l.id] ?? 0);
   if (paid <= 0) return 'offen';

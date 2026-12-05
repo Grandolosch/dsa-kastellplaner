@@ -106,7 +106,7 @@ describe('Phase/Status von Umfriedung und Grunderwerb', () => {
     const { setObjectPhaseStatus } = await import('../state/operations');
     const p = produce(createStartProject(), (d) => {
       setObjectPhaseStatus(d, 'enclosure', 'phase', 'Erweiterung');
-      setObjectPhaseStatus(d, 'land', 'status', 'bestehend');
+      setObjectPhaseStatus(d, 'land', 'status', 'gekauft');
       setObjectPhaseStatus(d, 'land', 'phase', 'Erweiterung');
     });
     const lines = costLines(p);
@@ -114,7 +114,28 @@ describe('Phase/Status von Umfriedung und Grunderwerb', () => {
     expect(lines.find((l) => l.id === 'land')?.status).toBe('bestehend');
     expect(lines.find((l) => l.id === 'land')?.phase).toBe('Erweiterung');
     expect(summarize(p, lines).totalD).toBeCloseTo(EXPECTED.totalD, 6);
-    expect(loadProject(JSON.parse(JSON.stringify(p))).site.status).toBe('bestehend');
+    expect(loadProject(JSON.parse(JSON.stringify(p))).site.status).toBe('gekauft');
+  });
+
+  it('gekaufter Grund zählt als entstanden und bezahlt', async () => {
+    const { paymentState } = await import('../rules/costs');
+    const p = produce(createStartProject(), (d) => {
+      d.site.landType = 'Dorf';
+      d.site.acquisitionExtrasD = 100;
+    });
+    const s0 = summarize(p, costLines(p));
+    expect(s0.landD).toBeGreaterThan(0);
+    expect(s0.paidD).toBe(0);
+    const q = produce(p, (d) => void (d.site.status = 'gekauft'));
+    const lines = costLines(q);
+    const s = summarize(q, lines);
+    expect(s.paidD).toBeCloseTo(s.landD, 6);
+    expect(s.existingD).toBeCloseTo(s.landD, 6);
+    expect(s.openD).toBeCloseTo(s.totalD - s.landD, 6);
+    expect(lines.filter((l) => l.group === 'Grundstück').every((l) => paymentState(q, l) === 'bezahlt')).toBe(true);
+    // ältere Schreibweise „bestehend“ wirkt gleich
+    const legacy = produce(p, (d) => void (d.site.status = 'bestehend'));
+    expect(summarize(legacy, costLines(legacy)).paidD).toBeCloseTo(s.landD, 6);
   });
 });
 

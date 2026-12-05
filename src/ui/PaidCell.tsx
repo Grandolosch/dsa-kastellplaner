@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useStore } from '../state/store';
-import { paymentState, sToD, type CostLine } from '../rules/costs';
+import { autoPaid, paymentState, sToD, type CostLine } from '../rules/costs';
 import { setLinePayment } from '../state/operations';
 import { NumberField } from './controls';
 import { formatD } from './format';
@@ -23,6 +23,14 @@ export function PaidCell({ line, showAmount = false }: { line: CostLine; showAmo
   useEffect(() => {
     if (ref.current) ref.current.indeterminate = state === 'teilweise';
   }, [state]);
+  if (autoPaid(p, line)) {
+    return (
+      <div className="cell-flex paid-cell" onClick={(e) => e.stopPropagation()}>
+        <input type="checkbox" checked disabled title="Grund gekauft – gilt automatisch als bezahlt" aria-label={`${line.label} bezahlt (gekauft)`} data-testid={`paid-${line.id}`} />
+        {showAmount && <span className="small paid-text">gekauft</span>}
+      </div>
+    );
+  }
   const set = (v: number | null) => update((d) => void setLinePayment(d, line.id, v), `pay:${line.id}`);
   return (
     <div className="cell-flex paid-cell" onClick={(e) => e.stopPropagation()}>

@@ -221,9 +221,11 @@ test('Kosten: Phase und Status von Palisade und Grunderwerb direkt ändern', asy
   await fresh(page);
   await page.getByTestId('tab-kosten').click();
   await page.getByTestId('line-phase-enclosure').selectOption('Erweiterung');
-  await page.getByTestId('line-status-land').selectOption('bestehend');
+  await page.getByTestId('line-status-land').selectOption('gekauft');
   await expect(page.getByTestId('line-phase-enclosure')).toHaveValue('Erweiterung');
-  await expect(page.getByTestId('line-status-land')).toHaveValue('bestehend');
+  await expect(page.getByTestId('line-status-land')).toHaveValue('gekauft');
+  await expect(page.getByTestId('paid-land')).toBeChecked(); // gekaufter Grund gilt als bezahlt
+  await expect(page.getByTestId('paid-land')).toBeDisabled();
   // Palisade abwählen: Infrastrukturkosten sinken, Zeile verschwindet
   await page.getByTestId('line-status-enclosure').selectOption('abgewählt');
   await expect(page.getByTestId('line-status-enclosure')).toHaveCount(0);

@@ -127,7 +127,7 @@ export const projectSchema = z.object({
     additionalLandArea: nn,
     acquisitionExtrasD: nn,
     phase: z.string().optional(),
-    status: z.enum(['geplant', 'bestehend']).optional(),
+    status: z.enum(['geplant', 'gekauft', 'bestehend']).optional(),
     citizenship: z.object({ enabled: z.boolean(), townInhabitants: nn }),
   }),
   reserveFraction: nn,

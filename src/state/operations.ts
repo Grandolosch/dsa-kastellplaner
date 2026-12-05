@@ -257,7 +257,7 @@ export function setObjectPhaseStatus(p: Project, id: string, field: 'phase' | 's
   }
   if (id === 'land') {
     if (field === 'phase') p.site.phase = value;
-    else p.site.status = value === 'bestehend' ? 'bestehend' : 'geplant';
+    else p.site.status = value === 'gekauft' || value === 'bestehend' ? 'gekauft' : 'geplant';
     return true;
   }
   if (id === 'infra-extras') {
