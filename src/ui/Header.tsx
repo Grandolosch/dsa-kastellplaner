@@ -1,3 +1,4 @@
+import { UNDEFINED_PHASE } from '../domain/defaults';
 import { useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import { formatD } from './format';
@@ -110,6 +111,7 @@ export function Header() {
             {p.phases.map((ph) => (
               <option key={ph.id} value={ph.name}>{ph.name}</option>
             ))}
+            {!p.phases.some((ph) => ph.name === UNDEFINED_PHASE) && <option value={UNDEFINED_PHASE}>{UNDEFINED_PHASE}</option>}
             <option value="__neue_phase__">+ Neue Bauphase …</option>
           </select>
         </label>

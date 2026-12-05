@@ -120,7 +120,7 @@ export function BuildingEditor({ b, kind = 'building' }: { b: Building; kind?: '
             testId="b-category"
           />
           {!isTpl && <SelectField label="Status" value={b.status} options={BUILDING_STATUSES} onChange={(v) => set((x) => void (x.status = v), 'status')} title="geplant / bestehend (bereits entstanden) / abgewählt (nicht berechnet)" testId="b-status" />}
-          <PhaseSelect value={b.phase} onChange={(v) => set((x) => void (x.phase = v), 'phase')} label={isTpl ? 'Bauphase (Vorschlag)' : 'Bauphase'} />
+          <PhaseSelect value={b.phase} onChange={(v) => set((x) => void (x.phase = v), 'phase')} label={isTpl ? 'Bauphase (Vorschlag)' : 'Bauphase'} testId="b-phase" />
           {isTpl ? <div /> : parent ? (
             <div className="field"><label>Anbau an</label><button className="link" onClick={() => select({ kind: 'building', id: parent.id })}>{parent.name}</button></div>
           ) : <div />}

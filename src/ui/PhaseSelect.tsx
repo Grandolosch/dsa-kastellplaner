@@ -1,6 +1,6 @@
 import { useStore } from '../state/store';
 import { SelectField } from './controls';
-import { newId } from '../domain/defaults';
+import { newId, UNDEFINED_PHASE } from '../domain/defaults';
 
 const NEW = '__neue_phase__';
 
@@ -11,7 +11,7 @@ export function useCreatePhase() {
     const raw = window.prompt('Name der neuen Bauphase (z. B. „Vicus I“, „Familienanbauten“):', '');
     const name = raw?.trim();
     if (!name) return null;
-    if (project.phases.some((ph) => ph.name === name)) {
+    if (project.phases.some((ph) => ph.name === name) || name === UNDEFINED_PHASE) {
       notify(`Bauphase „${name}“ gibt es bereits – sie wird verwendet.`);
       return name;
     }
@@ -28,6 +28,7 @@ export function PhaseSelect({ value, onChange, label = 'Bauphase', testId }: { v
   const create = useCreatePhase();
   const names = project.phases.map((ph) => ph.name);
   if (value && !names.includes(value)) names.push(value);
+  if (!names.includes(UNDEFINED_PHASE)) names.push(UNDEFINED_PHASE);
   return (
     <SelectField
       label={label}

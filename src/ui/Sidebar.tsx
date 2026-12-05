@@ -4,7 +4,7 @@ import { buildingCost, paymentState } from '../rules/costs';
 import { paidClass } from './PaidCell';
 import { formatD, formatNum } from './format';
 import { categoryColor, categoryLabel } from './colors';
-import { createTemplate, findFreeSpot } from '../state/operations';
+import { createTemplate, findFreeSpot, newItemPhase } from '../state/operations';
 import { usePlaceTemplate } from './usePlaceTemplate';
 import { newId } from '../domain/defaults';
 import { snap } from '../geometry/geometry';
@@ -24,8 +24,8 @@ export function Sidebar() {
       (!phase || b.phase === phase) &&
       (!status || b.status === status),
   );
-  // Neue Elemente gehören zur gerade angezeigten Bauphase (Filter in der Kopfzeile), sonst zur ersten
-  const firstPhase = (p.settings.phaseFilter && p.phases.some((x) => x.name === p.settings.phaseFilter) ? p.settings.phaseFilter : null) ?? p.phases[0]?.name ?? 'Kastell';
+  // Neue Elemente: gerade gefilterte Bauphase, sonst „Undefiniert“
+  const firstPhase = newItemPhase(p);
   const lineById = new Map(derived.lines.map((l) => [l.id, l]));
   const paidLine = (id: string) => {
     const l = lineById.get(`b-${id}`);
@@ -218,7 +218,7 @@ export function Sidebar() {
               const perRow = Math.max(1, Math.floor(base.width / (w + 2)));
               const x = anchor ? around(w, dpt).x : base.x + 1 + (existing % perRow) * (w + 2);
               const y = anchor ? around(w, dpt).y : base.y + 1 + Math.floor(existing / perRow) * (dpt + 2);
-              update((d) => void d.parcels.push({ id, name: `Parzelle ${existing + 1}`, x, y, width: w, depth: dpt, purchased: false, phase: p.settings.phaseFilter ? firstPhase : d.phases[1]?.name ?? firstPhase }));
+              update((d) => void d.parcels.push({ id, name: `Parzelle ${existing + 1}`, x, y, width: w, depth: dpt, purchased: false, phase: firstPhase }));
               select({ kind: 'parcel', id });
             }}
             title="Vorschlag 180 Rechtschritt (Planungsannahme), in der Vicus-Reserve"

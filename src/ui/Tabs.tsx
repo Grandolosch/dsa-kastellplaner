@@ -12,9 +12,9 @@ import { RentalTab } from './RentalTab';
 import { NumberField, SelectField, TextField } from './controls';
 import { GotoButton } from './GotoButton';
 import { kindOfId } from './mapObjects';
-import { setObjectPhaseStatus } from '../state/operations';
+import { countInPhase, deletePhase, renamePhase, setObjectPhaseStatus } from '../state/operations';
 import { BUILDING_STATUSES, type Building } from '../domain/types';
-import { newId } from '../domain/defaults';
+import { newId, UNDEFINED_PHASE } from '../domain/defaults';
 import { PhaseSelect, useCreatePhase } from './PhaseSelect';
 import { useSort } from './sortable';
 import { buildingAnnualRentD } from '../rules/income';
@@ -460,26 +460,17 @@ function PhasesTab() {
         <tbody>
           {derived.summary.byPhase.map((ph) => {
             const phase = p.phases.find((x) => x.name === ph.phase);
-            const used = p.buildings.some((b) => b.phase === ph.phase);
+            const isUndef = ph.phase === UNDEFINED_PHASE;
+            const count = countInPhase(p, ph.phase);
             return (
               <tr key={ph.phase}>
                 <td>
-                  {phase ? (
-                    <TextField label="" value={phase.name} onChange={(v) => update((d) => {
-                      const old = phase.name;
-                      const x = d.phases.find((y) => y.id === phase.id);
-                      if (!x || !v) return;
-                      x.name = v;
-                      // Umbenennen konsistent auf alle Objekte übertragen
-                      for (const b of d.buildings) if (b.phase === old) b.phase = v;
-                      for (const t of d.templates) if (t.phase === old) t.phase = v;
-                      const inf = d.infrastructure;
-                      if (inf.enclosure.phase === old) inf.enclosure.phase = v;
-                      for (const o of [...inf.gates, ...inf.wells, ...inf.paving, ...inf.courtyardWalls, ...inf.sewerSegments, ...d.parcels]) if (o.phase === old) o.phase = v;
-                      if (d.settings.phaseFilter === old) d.settings.phaseFilter = v;
-                    }, `phase:${phase.id}`)} />
+                  {phase && !isUndef ? (
+                    <TextField label="" value={phase.name} onChange={(v) => update((d) => void renamePhase(d, phase.id, v), `phase:${phase.id}`)} />
                   ) : (
-                    <span>{ph.phase} <em className="muted">(nicht definiert)</em></span>
+                    isUndef
+                      ? <span data-testid="phase-undefined"><em>{UNDEFINED_PHASE}</em> <span className="muted small">(ohne Bauphase · Standard für neue Elemente)</span></span>
+                      : <span>{ph.phase} <em className="muted">(nicht definiert)</em></span>
                   )}
                 </td>
                 <td className="num">{formatD(ph.totalD)}</td>
@@ -498,8 +489,16 @@ function PhasesTab() {
                       <button className="icon" title="Phase nach unten" disabled={p.phases[p.phases.length - 1]?.id === phase.id} onClick={() => update((d) => movePhase(d.phases, phase.id, 1))}>↓</button>
                     </>
                   )}
-                  {phase && !used && derived.summary.byPhase.find((x) => x.phase === phase.name)?.totalD === 0 && (
-                    <button className="icon" title="Leere Phase löschen" onClick={() => update((d) => { d.phases = d.phases.filter((x) => x.id !== phase.id); })}>✕</button>
+                  {phase && (!isUndef || (count === 0 && !phase.paidD)) && (
+                    <button
+                      className="icon"
+                      data-testid={`phase-delete-${phase.name}`}
+                      title={isUndef ? 'Leere Kategorie „Undefiniert“ entfernen' : count > 0 ? `Phase löschen – ${count} Element(e) wandern nach „${UNDEFINED_PHASE}“` : 'Phase löschen'}
+                      onClick={() => {
+                        if (count > 0 && !window.confirm(`Bauphase „${phase.name}“ löschen?\n\n${count} Element(e) werden in die Kategorie „${UNDEFINED_PHASE}“ verschoben${phase.paidD ? `, die Pauschalzahlung (${formatD(phase.paidD)}) ebenfalls` : ''}.\nRückgängig mit Strg+Z.`)) return;
+                        update((d) => void deletePhase(d, phase.id));
+                      }}
+                    >✕</button>
                   )}
                 </td>
               </tr>
@@ -509,7 +508,7 @@ function PhasesTab() {
       </table>
       <div className="btn-row">
         <input placeholder="Neue Phase, z. B. Vicus I" value={name} onChange={(e) => setName(e.target.value)} aria-label="Name der neuen Bauphase" />
-        <button disabled={!name.trim() || p.phases.some((x) => x.name === name.trim())} onClick={() => { update((d) => void d.phases.push({ id: newId('phase'), name: name.trim(), paidD: 0 })); setName(''); }}>+ Phase</button>
+        <button disabled={!name.trim() || name.trim() === UNDEFINED_PHASE || p.phases.some((x) => x.name === name.trim())} onClick={() => { update((d) => void d.phases.push({ id: newId('phase'), name: name.trim(), paidD: 0 })); setName(''); }}>+ Phase</button>
       </div>
       <p className="muted small">Die Planansicht lässt sich in der Kopfzeile nach Phase filtern. Gesamtfläche aktiver Gebäude: {formatArea(p.buildings.filter((b) => b.status !== 'abgewählt').reduce((a, b) => a + buildingCost(b, p.rules, p.variants).totalArea, 0))}.</p>
     </div>

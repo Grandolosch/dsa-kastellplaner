@@ -1,4 +1,5 @@
 import { useStore, type SelectionItem } from '../state/store';
+import { newItemPhase } from '../state/operations';
 import { BuildingEditor } from './BuildingEditor';
 import { CheckField, NumberField, Section, SelectField, TextField } from './controls';
 import { formatArea, formatD, formatLen, formatNum } from './format';
@@ -7,7 +8,7 @@ import type { Draft } from 'immer';
 import type { Project } from '../domain/types';
 import { enclosureGeometry, polylineLength, rectArea, sideLength, footprintRect, intersection, unionArea } from '../geometry/geometry';
 import { enclosurePricePerStepS, gatehouseCostS, landBought, landPricePerAreaS, landSummary, sideLabel, sToD, isActive } from '../rules/costs';
-import { newId } from '../domain/defaults';
+import { newId, UNDEFINED_PHASE } from '../domain/defaults';
 import { IssueList } from './IssueList';
 import { PhaseSelect } from './PhaseSelect';
 import { zoneAnnualIncomeD, zoneLandValueD } from '../rules/income';
@@ -176,7 +177,7 @@ export function SiteEditor() {
           <span>Grundkosten</span><span>{formatD(derived.summary.landD)}</span>
         </div>
         <div className="grid2">
-          <PhaseSelect value={p.site.phase || p.phases[0]?.name || ''} onChange={(v) => u('site-ph')((d) => void (d.site.phase = v))} label="Bauphase Grunderwerb" />
+          <PhaseSelect value={p.site.phase || p.phases[0]?.name || UNDEFINED_PHASE} onChange={(v) => u('site-ph')((d) => void (d.site.phase = v))} label="Bauphase Grunderwerb" />
           <SelectField
             label="Grund"
             value={landBought(p) ? 'gekauft' : 'geplant'}
@@ -227,14 +228,14 @@ export function SiteEditor() {
         </ul>
         <button onClick={() => {
           const id = newId('gate');
-          update((d) => void d.infrastructure.gates.push({ id, side: 'north', offset: Math.min(20, d.site.width / 2), width: d.rules.gateStandardWidth, gatehouse: null, phase: d.phases[0]?.name ?? 'Kastell' }));
+          update((d) => void d.infrastructure.gates.push({ id, side: 'north', offset: Math.min(20, d.site.width / 2), width: d.rules.gateStandardWidth, gatehouse: null, phase: newItemPhase(d) }));
           select({ kind: 'gate', id });
         }}>+ Tor</button>
       </Section>
       <Section title="Weitere Infrastruktur">
         <NumberField label="Weitere Infrastruktur (manuell)" unit="D" min={0} value={p.infrastructure.extrasD} onChange={(v) => u('inf-ex')((d) => void (d.infrastructure.extrasD = v))} title="Freier Betrag, keine Regelposition" />
         {p.infrastructure.extrasD > 0 && (
-          <PhaseSelect value={p.infrastructure.extrasPhase || p.phases[0]?.name || ''} onChange={(v) => u('inf-exph')((d) => void (d.infrastructure.extrasPhase = v))} />
+          <PhaseSelect value={p.infrastructure.extrasPhase || p.phases[0]?.name || UNDEFINED_PHASE} onChange={(v) => u('inf-exph')((d) => void (d.infrastructure.extrasPhase = v))} />
         )}
         <NumberField label="Kostenreserve" percent min={0} value={p.reserveFraction} onChange={(v) => u('reserve')((d) => void (d.reserveFraction = v))} title="Planungsannahme, Standard 10 %; nicht als bezahlte Baukosten behandelt" />
       </Section>
@@ -545,7 +546,7 @@ function RoadEditor({ id }: { id: string }) {
         </div>
       )}
       <div className="grid2">
-        <PhaseSelect value={r.phase || p.phases[0]?.name || ''} onChange={(v) => set('ph', (x) => void (x.phase = v))} testId="road-phase" />
+        <PhaseSelect value={r.phase || p.phases[0]?.name || UNDEFINED_PHASE} onChange={(v) => set('ph', (x) => void (x.phase = v))} testId="road-phase" />
         {r.surface && r.surface !== 'unbefestigt' ? (
           <SelectField label="Status" value={r.status ?? 'geplant'} options={BUILDING_STATUSES} onChange={(v) => set('st', (x) => void (x.status = v))} />
         ) : <div />}

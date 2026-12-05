@@ -294,3 +294,17 @@ test('Wege und Umfriedung folgen dem Bauphasen-Filter', async ({ page }) => {
   await page.getByTestId('road-phase').selectOption('Erweiterung');
   await expect(road).toHaveAttribute('opacity', '1');
 });
+
+test('Bauphase löschen: Inhalt wandert nach „Undefiniert“; neue Elemente standardmäßig Undefiniert', async ({ page }) => {
+  await fresh(page);
+  await page.getByTestId('add-building').click();
+  await expect(page.getByTestId('b-phase')).toHaveValue('Undefiniert');
+
+  await page.getByTestId('tab-phasen').click();
+  page.once('dialog', (d) => d.accept());
+  await page.getByTestId('phase-delete-Erweiterung').click();
+  await expect(page.getByTestId('phase-delete-Erweiterung')).toHaveCount(0);
+  await expect(page.getByTestId('phase-undefined')).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(page.getByTestId('phase-delete-Erweiterung')).toBeVisible();
+});

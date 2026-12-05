@@ -5,7 +5,7 @@ import { householdSize, housingNeed, rankLabel, suggestTemplateId } from '../pop
 import { RANKS, type Household, type HousingStandards } from '../domain/types';
 import { newId } from '../domain/defaults';
 import { formatArea, formatNum } from './format';
-import { findFreeSpot, instantiateTemplate } from '../state/operations';
+import { findFreeSpot, instantiateTemplate, newItemPhase } from '../state/operations';
 import { footprintRect } from '../geometry/geometry';
 import { isActive } from '../rules/costs';
 
@@ -63,9 +63,9 @@ export function PopulationTab() {
         }
         if (!spot) break;
         const parcelId = newId('parcel');
-        d.parcels.push({ id: parcelId, name: `Parzelle ${d.parcels.length + 1}`, x: spot.x, y: spot.y, width: parcelW, depth: parcelD, purchased: false, householdId: h.id, phase: d.phases[1]?.name ?? d.phases[0].name });
+        d.parcels.push({ id: parcelId, name: `Parzelle ${d.parcels.length + 1}`, x: spot.x, y: spot.y, width: parcelW, depth: parcelD, purchased: false, householdId: h.id, phase: newItemPhase(d as typeof p) });
         const pos = findFreeSpot(d as typeof p, tpl, { x: spot.x, y: spot.y, width: parcelW, depth: parcelD }) ?? { x: spot.x + 1, y: spot.y + 1 };
-        instantiateTemplate(d as typeof p, tplId, pos, { householdId: h.id, name: `${tpl.name} – ${h.name} ${existing + i + 1}`, phase: d.phases[1]?.name ?? d.phases[0].name });
+        instantiateTemplate(d as typeof p, tplId, pos, { householdId: h.id, name: `${tpl.name} – ${h.name} ${existing + i + 1}`, phase: newItemPhase(d as typeof p) });
         placed++;
       }
     });

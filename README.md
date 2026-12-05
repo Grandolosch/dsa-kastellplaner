@@ -148,7 +148,13 @@ Weitere Umsetzungsentscheidungen:
   Summe mit Reserve, kumuliert, bezahlt und offen; die Positionsliste lässt sich nach Bauphase (mit
   Zwischensummen) oder nach Kostengruppe gliedern. Neue Bauphasen entstehen über „+ Neue Bauphase …“ in jeder
   Phasenauswahl (Gebäude, Infrastruktur, Kopfzeilenfilter, Kostenreiter); im Reiter *Bauphasen* lassen sie sich
-  umbenennen, umsortieren (↑/↓) und – wenn leer – löschen.
+  umbenennen, umsortieren (↑/↓) und löschen. Enthält eine gelöschte Phase noch etwas (Gebäude, Wege,
+  Umfriedung, Grunderwerb …), wird nach Rückfrage alles in die Kategorie **„Undefiniert“** verschoben;
+  „weitere Zahlungen“ der Phase wandern mit. Rückgängig mit Strg+Z. Der Name „Undefiniert“ ist reserviert.
+- **Kategorie „Undefiniert“:** Neue Elemente (Gebäude, Vorlagen-Instanzen, Anbauten, Wege, Tore, Brunnen,
+  Parzellen …) landen standardmäßig in „Undefiniert“ – außer der Bauphasen-Filter ist gesetzt, dann in der
+  gefilterten Phase. „Undefiniert“ erscheint in jeder Phasenauswahl und, sobald etwas darin liegt, als eigene
+  Zeile in den Kostentabellen; sie lässt sich nicht umbenennen und nur leer entfernen.
 - **Eigene Gebäudetypen:** Links unter „Gebäudetypen“ legt „+ Neuer Gebäudetyp“ einen Typ an; Klick auf den
   Namen öffnet ihn im selben Editor wie ein Gebäude (Maße, Geschosse, Bauweise, Ausstattung, Kapazität,
   Vermietung, neue Kategorie über „+ Neue Kategorie …“). Typen kosten nichts, bis sie platziert werden; jedes
@@ -177,7 +183,7 @@ Weitere Umsetzungsentscheidungen:
 - **Straßenart:** Jede Straße hat eine Art: *unbefestigt* (kostenfrei, Standard), *gepflastert* (Pflasterpreis wie
   Hofpflaster S. 124–125, folgt der Regelvariante; Überschneidungen mit Pflasterflächen werden nur einmal
   berechnet) oder *eigener Belag* (z. B. Kies, Bohlen) mit eigenem Preis je Rechtschritt (Planungsannahme).
-  Jede Straße hat eine Bauphase (Standard: erste Phase) und wird wie Gebäude und Umfriedung im Bauphasen-Filter
+  Jede Straße hat eine Bauphase (Standard: „Undefiniert“ bzw. die gefilterte Phase) und wird wie Gebäude und Umfriedung im Bauphasen-Filter
   ausgeblendet, wenn sie zu einer anderen Phase gehört; befestigte Straßen haben zusätzlich einen Status und
   erscheinen als Kostenposition. Neue Elemente werden der gerade gefilterten Bauphase zugeordnet.
 - **Einfügen an der Klickstelle:** Der letzte Klick in den Plan wird mit einem orangefarbenen Fadenkreuz markiert.
@@ -202,17 +208,17 @@ Weitere Umsetzungsentscheidungen:
 
 ## Tests
 
-- `npm test` – 79 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
+- `npm test` – 83 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
   Resize, Drehung, Kopie, Regelvarianten, Wehrmauer, keine Umfriedung, Grundstück Dorf/Wildnis/Reserven, Keller,
   Hypokaustum, Tragregeln, Familienhaus/Anbau, Bevölkerungsszenario, Kollisionen/Grenzen, NaN/negative Werte,
   Torüberschneidungen), Kosten je Bauphase, Zonenerträge, direkter Bodenpreis, Migration v1/v2→v3, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter
   Einträge, Undo/Redo, CSV/SVG/XLSX-Export.
-- `npm run test:e2e` – 19 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
+- `npm run test:e2e` – 20 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
   Aktualisierung von Karte/Preis/Summen und Undo/Redo, Drag mit Fangraster, Zoom ändert keine Daten, Vorlage
   platzieren + Autosave nach Neuladen, ungültiger Import, JSON-Export/Re-Import, Umfriedung umschalten,
   Zonenertrag + Kosten nach Bauphase + neue Bauphase, Bodenpreis direkt eingeben, Pacht aus Bodenpreis,
   Sortierung der Gebäudeliste, eigener Gebäudetyp mit Vermietung und Reiter Vermietung,
-  Bearbeiten direkt in der Tabelle und Sprung zum Gebäude.
+  Bearbeiten direkt in der Tabelle und Sprung zum Gebäude, Bauphase löschen (Inhalt nach „Undefiniert“, Undo).
 
 ---
 

@@ -28,6 +28,13 @@ export const DEFAULT_SETTINGS: Settings = {
   phaseFilter: null,
 };
 
+/**
+ * Sammelphase für alles, was (noch) keiner Bauphase zugeordnet ist: neue Elemente und Inhalte gelöschter Phasen.
+ * Sie wird nur bei Bedarf in project.phases gespeichert (z. B. um Zahlungen einer gelöschten Phase zu übernehmen).
+ */
+export const UNDEFINED_PHASE = 'Undefiniert';
+export const UNDEFINED_PHASE_ID = 'phase-undefiniert';
+
 export const DEFAULT_PHASES: Phase[] = [
   { id: 'phase-kastell', name: 'Kastell', paidD: 0 },
   { id: 'phase-erweiterung', name: 'Erweiterung', paidD: 0 },

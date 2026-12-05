@@ -1,5 +1,5 @@
 import { useStore } from '../state/store';
-import { findFreeSpot, instantiateTemplate } from '../state/operations';
+import { findFreeSpot, instantiateTemplate, newItemPhase } from '../state/operations';
 import { newId } from '../domain/defaults';
 import { snap } from '../geometry/geometry';
 
@@ -20,8 +20,7 @@ export function usePlaceTemplate() {
         (reserve ? findFreeSpot(p, size, reserve) : null);
     const id = newId('building');
     // in der gerade angezeigten Bauphase anlegen, sonst mit der Phase des Typs
-    const filter = p.settings.phaseFilter;
-    const extra = filter && p.phases.some((x) => x.name === filter) ? { phase: filter } : {};
+    const extra = { phase: newItemPhase(p) };
     update((d) => void instantiateTemplate(d, tplId, spot ?? undefined, extra, id));
     select({ kind: 'building', id });
     notify(`${tpl.name} platziert${spot ? '' : ' (kein freier Platz gefunden – bitte verschieben)'}.`);

@@ -1,3 +1,4 @@
+import { UNDEFINED_PHASE } from '../domain/defaults';
 import type {
   Building,
   Gate,
@@ -243,7 +244,7 @@ export function costLines(p: Project): CostLine[] {
   const lines: CostLine[] = [];
   const r = p.rules;
   const v = p.variants;
-  const defaultPhase = p.phases[0]?.name ?? 'Kastell';
+  const defaultPhase = p.phases[0]?.name ?? UNDEFINED_PHASE;
 
   for (const b of p.buildings) {
     if (!isActive(b.status)) continue;
