@@ -14,6 +14,7 @@ import {
   applyMove,
   getRect,
   handlePosition,
+  objectBounds,
   HANDLES,
   RECT_KINDS,
   resizeRect,
@@ -46,7 +47,9 @@ const MIN_SCALE = 0.3;
 const MAX_SCALE = 80;
 
 export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGElement | null> }) {
-  const { project: p, derived, selection, select, update } = useStore();
+  const { project: p, derived, selection, select, update, focusRequest } = useStore();
+  const [flash, setFlash] = useState<{ r: Rect; n: number } | null>(null);
+  const focusedNow = useRef(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [cam, setCam] = useState<Camera>({ x: -10, y: -10, scale: 4 });
@@ -243,8 +246,28 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
     drag.current = { type: 'gate', id, key: `drag:gate:${Date.now()}` };
   };
 
+  // Sprung zu einem Objekt (aus Tabellen, Prüfprotokoll, Katalog): zentrieren, passend zoomen, kurz hervorheben
+  useEffect(() => {
+    if (!focusRequest) return;
+    const r = objectBounds(p, focusRequest.kind, focusRequest.id);
+    if (!r) return;
+    // Objekt soll etwa ein Drittel der Ansicht füllen; nicht weiter heraus als nötig
+    const target = Math.min(size.w / Math.max(r.width * 3, 30), size.h / Math.max(r.depth * 3, 30));
+    const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.min(target, 14)));
+    setCam({ scale, x: r.x + r.width / 2 - size.w / scale / 2, y: r.y + r.depth / 2 - size.h / scale / 2 });
+    setFlash({ r, n: focusRequest.n });
+    focusedNow.current = true; // das Zentrier-Effekt der Auswahl soll diesen Sprung nicht überschreiben
+    const t = window.setTimeout(() => setFlash((f) => (f && f.n === focusRequest.n ? null : f)), 1800);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusRequest]);
+
   // Zentrieren auf ausgewähltes Objekt bei Auswahl aus der Tabelle (wenn außerhalb der Ansicht)
   useEffect(() => {
+    if (focusedNow.current) {
+      focusedNow.current = false;
+      return;
+    }
     if (selection.length !== 1) return;
     const r = getRect(p, selection[0].kind, selection[0].id);
     if (!r) return;
@@ -508,6 +531,22 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
               </text>
             ))}
           </g>
+        )}
+
+        {/* Hervorhebung nach einem Sprung */}
+        {flash && (
+          <rect
+            key={flash.n}
+            className="focus-flash"
+            x={flash.r.x - 6 * px}
+            y={flash.r.y - 6 * px}
+            width={flash.r.width + 12 * px}
+            height={flash.r.depth + 12 * px}
+            rx={4 * px}
+            strokeWidth={3 * px}
+            pointerEvents="none"
+            data-testid="focus-flash"
+          />
         )}
 
         {/* Bemaßung & Griffe der Auswahl */}

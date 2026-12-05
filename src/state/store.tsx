@@ -30,6 +30,8 @@ interface State {
   history: History;
   selection: SelectionItem[];
   message: { text: string; level: 'info' | 'error' } | null;
+  /** Anfrage an den Plan, zu einem Objekt zu springen (n zählt hoch, damit Wiederholungen wirken) */
+  focus: (SelectionItem & { n: number }) | null;
 }
 
 type Action =
@@ -38,7 +40,8 @@ type Action =
   | { type: 'redo' }
   | { type: 'replace'; project: Project }
   | { type: 'select'; selection: SelectionItem[] }
-  | { type: 'message'; message: State['message'] };
+  | { type: 'message'; message: State['message'] }
+  | { type: 'focus'; item: SelectionItem };
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
@@ -54,6 +57,8 @@ function reducer(state: State, action: Action): State {
       return { ...state, selection: action.selection };
     case 'message':
       return { ...state, message: action.message };
+    case 'focus':
+      return { ...state, selection: [action.item], focus: { ...action.item, n: (state.focus?.n ?? 0) + 1 } };
   }
 }
 
@@ -78,6 +83,9 @@ interface Ctx {
   replace: (p: Project) => void;
   select: (s: SelectionItem[] | SelectionItem | null) => void;
   notify: (text: string, level?: 'info' | 'error') => void;
+  /** Objekt auswählen und im Plan dorthin springen (zentrieren, zoomen, kurz hervorheben) */
+  focus: (item: SelectionItem) => void;
+  focusRequest: State['focus'];
 }
 
 const StoreContext = createContext<Ctx | null>(null);
@@ -87,6 +95,7 @@ export function StoreProvider({ initial, initialMessage, children }: { initial: 
     history: initHistory(initial),
     selection: [],
     message: initialMessage ? { text: initialMessage, level: 'error' as const } : null,
+    focus: null,
   }));
   const project = state.history.present;
 
@@ -131,6 +140,8 @@ export function StoreProvider({ initial, initialMessage, children }: { initial: 
     dispatch({ type: 'message', message: { text, level } });
   }, []);
 
+  const focus = useCallback((item: SelectionItem) => dispatch({ type: 'focus', item }), []);
+
   const value: Ctx = {
     project,
     derived,
@@ -144,6 +155,8 @@ export function StoreProvider({ initial, initialMessage, children }: { initial: 
     replace: (p) => dispatch({ type: 'replace', project: p }),
     select,
     notify,
+    focus,
+    focusRequest: state.focus,
   };
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

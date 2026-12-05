@@ -4,6 +4,7 @@ import { buildingAnnualRentD, zoneAnnualIncomeD, zoneLandValueD } from '../rules
 import { rectArea } from '../geometry/geometry';
 import { formatD, formatNum } from './format';
 import { useSort } from './sortable';
+import { GotoButton } from './GotoButton';
 import { DEFAULT_LEASE_RATE, DEFAULT_RENT_RATE } from '../domain/types';
 
 interface RentRow {
@@ -141,7 +142,7 @@ export function RentalTab() {
                   onClick={() => select({ kind: r.kind, id: r.id })}
                   data-testid={`rental-row-${r.id}`}
                 >
-                  <td>{r.kind === 'building' ? 'Gebäude' : 'Zone'}</td>
+                  <td><div className="cell-flex"><GotoButton id={r.id} kind={r.kind} label={r.name} />{r.kind === 'building' ? 'Gebäude' : 'Zone'}</div></td>
                   <td>{r.name}{r.inactive && <span className="muted small"> ({r.kind === 'building' ? 'abgewählt' : 'Grund nicht erworben'})</span>}</td>
                   <td>{r.tenant}</td>
                   <td className="small">{r.basis}</td>

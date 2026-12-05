@@ -27,7 +27,7 @@ const STANDARD_LABELS: [keyof HousingStandards, string, string][] = [
 ];
 
 export function PopulationTab() {
-  const { project: p, derived, update, select, notify } = useStore();
+  const { project: p, derived, update, notify, focus } = useStore();
   const pop = derived.population;
   const setH = (id: string, key: string, f: (h: Household) => void) =>
     update((d) => { const h = d.households.find((x) => x.id === id); if (h) f(h as Household); }, `hh:${id}:${key}`);
@@ -132,7 +132,7 @@ export function PopulationTab() {
                         <>
                           {houses}/{h.count}{' '}
                           {houses < h.count && <button onClick={() => placeHouses(h)} title="Schlägt eine passende Vorlage vor und platziert sie nach Bestätigung">Häuser platzieren…</button>}
-                          {houses > 0 && <button className="link" onClick={() => { const b = p.buildings.find((x) => x.householdId === h.id); if (b) select({ kind: 'building', id: b.id }); }}>zeigen</button>}
+                          {houses > 0 && <button className="link" onClick={() => { const b = p.buildings.find((x) => x.householdId === h.id); if (b) focus({ kind: 'building', id: b.id }); }}>zeigen</button>}
                         </>
                       ) : '–'}
                     </td>

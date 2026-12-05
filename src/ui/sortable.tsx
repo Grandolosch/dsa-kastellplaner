@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 /** Wert, nach dem eine Spalte sortiert wird */
 export type SortValue = string | number | boolean | null | undefined;
@@ -42,11 +42,25 @@ export function sortRows<T>(rows: T[], acc: SortAccessors<T>, state: SortState |
  * Sortierbare Tabelle: Klick auf eine Spaltenüberschrift sortiert aufsteigend, erneuter Klick
  * absteigend, ein dritter Klick stellt die ursprüngliche Reihenfolge wieder her.
  */
-export function useSort<T>(acc: SortAccessors<T>, initial: SortState | null = null) {
+export function useSort<T>(acc: SortAccessors<T>, initial: SortState | null = null, idOf?: (row: T) => string) {
   const [state, setState] = useState<SortState | null>(initial);
+  // Mit idOf bleibt die Reihenfolge eingefroren, solange sich Sortierung und Zeilenmenge nicht ändern –
+  // so springen Zeilen nicht weg, während man in der Tabelle Werte bearbeitet.
+  const snap = useRef<{ state: SortState; idsKey: string; pos: Map<string, number> } | null>(null);
   const toggle = (key: string) =>
     setState((s) => (!s || s.key !== key ? { key, dir: 'asc' } : s.dir === 'asc' ? { key, dir: 'desc' } : null));
-  const sort = (rows: T[]) => sortRows(rows, acc, state);
+  const sort = (rows: T[]) => {
+    if (!state) return rows;
+    if (!idOf) return sortRows(rows, acc, state);
+    const idsKey = rows.map(idOf).join('|');
+    const sameSet = snap.current && snap.current.state === state && snap.current.idsKey.split('|').sort().join('|') === idsKey.split('|').sort().join('|');
+    if (!sameSet) {
+      const sorted = sortRows(rows, acc, state);
+      snap.current = { state, idsKey, pos: new Map(sorted.map((r, i) => [idOf(r), i])) };
+    }
+    const pos = snap.current!.pos;
+    return [...rows].sort((a, b) => (pos.get(idOf(a)) ?? 1e9) - (pos.get(idOf(b)) ?? 1e9));
+  };
   // Renderfunktion (keine Komponente), damit der Knopf beim Neurendern den Fokus behält
   const th = (k: string, children: ReactNode, className?: string, title?: string) => {
     const active = state?.key === k;

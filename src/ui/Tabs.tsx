@@ -2,15 +2,19 @@ import { useState } from 'react';
 import { useStore, isSelected } from '../state/store';
 import { buildingCost, sToD, type CostGroup } from '../rules/costs';
 import { formatArea, formatD, formatNum } from './format';
-import { categoryLabel } from './colors';
+import { CATEGORY_LABELS, categoryLabel } from './colors';
 import { PopulationTab } from './PopulationTab';
 import { RulesTab } from './RulesTab';
 import { IssueList } from './IssueList';
 import { ProjectsTab } from './ProjectsTab';
 import { RentalTab } from './RentalTab';
-import { NumberField, TextField } from './controls';
+import { NumberField, SelectField, TextField } from './controls';
+import { GotoButton } from './GotoButton';
+import { kindOfId } from './mapObjects';
+import { setObjectPhaseStatus } from '../state/operations';
+import { BUILDING_STATUSES, type Building } from '../domain/types';
 import { newId } from '../domain/defaults';
-import { useCreatePhase } from './PhaseSelect';
+import { PhaseSelect, useCreatePhase } from './PhaseSelect';
 import { useSort } from './sortable';
 import { buildingAnnualRentD } from '../rules/income';
 
@@ -63,7 +67,15 @@ export function BottomTabs() {
 }
 
 function BuildingTable() {
-  const { project: p, derived, selection, select } = useStore();
+  const { project: p, derived, selection, select, update } = useStore();
+  const [edit, setEdit] = useState(true);
+  // Änderung direkt in der Tabelle; Schlüssel je Feld fasst Tastenanschläge zu einem Undo-Schritt zusammen
+  const setB = (id: string, field: string, recipe: (b: Building) => void) =>
+    update((d) => {
+      const b = d.buildings.find((x) => x.id === id);
+      if (b) recipe(b as Building);
+    }, `tbl:${id}:${field}`);
+  const categories = Array.from(new Set([...Object.keys(CATEGORY_LABELS), ...p.buildings.map((x) => x.category), ...p.templates.map((x) => x.category)]));
   const d = (s: number) => formatNum(Math.round(sToD(s, p.rules) * 100) / 100);
   const rows = p.buildings.map((b) => ({ b, c: buildingCost(b, p.rules, p.variants), rentD: buildingAnnualRentD(b, p) }));
   type Row = (typeof rows)[number];
@@ -87,13 +99,20 @@ function BuildingTable() {
     extra: (r) => r.c.extrasS,
     rent: (r) => r.rentD || null,
     total: (r) => r.c.totalD,
-  });
+  }, null, (r) => r.b.id);
   const sumArea = rows.filter((r) => r.b.status !== 'abgewählt').reduce((a, r) => a + r.c.totalArea, 0);
   return (
     <div className="table-wrap">
-      <table className="grid" data-testid="building-table">
+      <div className="btn-row table-tools">
+        <label className="check">
+          <input type="checkbox" checked={edit} onChange={(e) => setEdit(e.target.checked)} data-testid="table-edit" /> Direkt in der Tabelle bearbeiten
+        </label>
+        <span className="muted small">⌖ springt im Plan zum Gebäude · Zeile anklicken wählt es aus · Spaltenkopf sortiert</span>
+      </div>
+      <table className={`grid ${edit ? 'edit-table' : ''}`} data-testid="building-table">
         <thead>
           <tr>
+            <th aria-label="Im Plan zeigen" />
             {th('name', 'Name')}
             {th('cat', 'Typ')}
             {th('status', 'Status')}
@@ -125,13 +144,40 @@ function BuildingTable() {
               onKeyDown={(e) => e.key === 'Enter' && select({ kind: 'building', id: b.id })}
               data-testid={`row-${b.id}`}
             >
-              <td>{b.parentId ? '↳ ' : ''}{b.name}{b.rental && b.rental.mode !== 'keine' && <span className="tag rent" title="zur Vermietung markiert">Miete</span>}</td>
-              <td>{categoryLabel(b.category)}</td>
-              <td>{b.status}</td>
-              <td>{b.phase}</td>
-              <td className="num">{formatNum(b.x)}</td>
-              <td className="num">{formatNum(b.y)}</td>
-              <td className="num">{formatNum(b.width)} × {formatNum(b.depth)}</td>
+              <td><GotoButton id={b.id} kind="building" label={b.name} /></td>
+              {edit ? (
+                <>
+                  <td className="cell-name">
+                    <div className="cell-flex">
+                      {b.parentId ? <span title="Anbau">↳</span> : null}
+                      <TextField label="" value={b.name} onChange={(v) => setB(b.id, 'name', (x) => void (x.name = v))} testId={`cell-name-${b.id}`} />
+                      {b.rental && b.rental.mode !== 'keine' && <span className="tag rent" title="zur Vermietung markiert">Miete</span>}
+                    </div>
+                  </td>
+                  <td className="cell-cat"><SelectField label="" value={b.category} options={categories.map((k) => ({ value: k, label: categoryLabel(k) }))} onChange={(v) => setB(b.id, 'cat', (x) => void (x.category = v))} /></td>
+                  <td><SelectField label="" value={b.status} options={BUILDING_STATUSES} onChange={(v) => setB(b.id, 'status', (x) => void (x.status = v))} testId={`cell-status-${b.id}`} /></td>
+                  <td><PhaseSelect label="" value={b.phase} onChange={(v) => setB(b.id, 'phase', (x) => void (x.phase = v))} testId={`cell-phase-${b.id}`} /></td>
+                  <td className="num cell-num"><NumberField label="" value={b.x} onChange={(v) => setB(b.id, 'x', (x) => void (x.x = v))} /></td>
+                  <td className="num cell-num"><NumberField label="" value={b.y} onChange={(v) => setB(b.id, 'y', (x) => void (x.y = v))} /></td>
+                  <td className="num">
+                    <div className="cell-flex cell-num">
+                      <NumberField label="" min={0.1} value={b.width} onChange={(v) => setB(b.id, 'w', (x) => void (x.width = v))} title="Breite EG (Schritt)" testId={`cell-width-${b.id}`} />
+                      ×
+                      <NumberField label="" min={0.1} value={b.depth} onChange={(v) => setB(b.id, 'd', (x) => void (x.depth = v))} title="Tiefe EG (Schritt)" />
+                    </div>
+                  </td>
+                </>
+              ) : (
+                <>
+                  <td>{b.parentId ? '↳ ' : ''}{b.name}{b.rental && b.rental.mode !== 'keine' && <span className="tag rent" title="zur Vermietung markiert">Miete</span>}</td>
+                  <td>{categoryLabel(b.category)}</td>
+                  <td>{b.status}</td>
+                  <td>{b.phase}</td>
+                  <td className="num">{formatNum(b.x)}</td>
+                  <td className="num">{formatNum(b.y)}</td>
+                  <td className="num">{formatNum(b.width)} × {formatNum(b.depth)}</td>
+                </>
+              )}
               <td className="num">{formatNum(c.totalArea)}</td>
               <td>{b.floors.map((f) => f.material).join(' / ')}</td>
               <td className="num">{d(c.shellS)}</td>
@@ -149,7 +195,7 @@ function BuildingTable() {
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={7}>Summe aktive Gebäude</td>
+            <td colSpan={8}>Summe aktive Gebäude</td>
             <td className="num">{formatNum(sumArea)}</td>
             <td colSpan={9} />
             <td className="num">{derived.income.buildingsD > 0 ? formatD(derived.income.buildingsD) : ''}</td>
@@ -162,7 +208,7 @@ function BuildingTable() {
 }
 
 function CostsTab() {
-  const { project: p, derived, select } = useStore();
+  const { project: p, derived, select, selection, update } = useStore();
   const s = derived.summary;
   const inc = derived.income;
   const [view, setView] = useState<'phase' | 'group'>('phase');
@@ -192,12 +238,34 @@ function CostsTab() {
     paid: (x) => x.paidD,
     open: (x) => Math.max(0, x.totalD - x.paidD),
   });
-  const lineRow = (l: (typeof derived.lines)[number]) => (
-    <tr key={l.id} onClick={() => l.refId && l.group === 'Gebäude' && select({ kind: 'building', id: l.refId })}>
+  const [edit, setEdit] = useState(true);
+  const editable = (l: Line) => edit && !!l.refId && kindOfId(p, l.refId) !== null;
+  const setLine = (l: Line, field: 'phase' | 'status', v: string) =>
+    update((d) => void setObjectPhaseStatus(d, l.refId!, field, v), `line:${l.refId}:${field}`);
+  const lineRow = (l: Line) => (
+    <tr
+      key={l.id}
+      className={l.refId && isSelected(selection, kindOfId(p, l.refId) ?? 'building', l.refId) ? 'selected' : ''}
+      onClick={() => {
+        const k = l.refId ? kindOfId(p, l.refId) : null;
+        if (k) select({ kind: k, id: l.refId! });
+      }}
+    >
       <td>{l.group}</td>
-      <td>{l.label}</td>
-      <td>{l.phase}</td>
-      <td>{l.status}</td>
+      <td><div className="cell-flex">{l.refId && <GotoButton id={l.refId} label={l.label} />}<span>{l.label}</span></div></td>
+      <td>{editable(l) ? <PhaseSelect label="" value={l.phase} onChange={(v) => setLine(l, 'phase', v)} /> : l.phase}</td>
+      <td>
+        {editable(l) ? (
+          <SelectField
+            label=""
+            value={l.status}
+            options={[{ value: 'geplant', label: 'geplant' }, { value: 'bestehend', label: 'bestehend' }, { value: 'abgewählt', label: 'abgewählt (entfällt)' }]}
+            onChange={(v) => setLine(l, 'status', v)}
+          />
+        ) : (
+          l.status
+        )}
+      </td>
       <td className="num">{formatNum(l.quantity)}</td>
       <td>{l.unit}</td>
       <td className="num">{formatNum(l.unitPriceS)}</td>
@@ -258,6 +326,9 @@ function CostsTab() {
             </select>
           </label>
           <button onClick={createPhase} data-testid="cost-new-phase">+ Neue Bauphase</button>
+          <label className="check">
+            <input type="checkbox" checked={edit} onChange={(e) => setEdit(e.target.checked)} /> Phase/Status direkt bearbeiten
+          </label>
         </div>
         {view === 'phase' && (
           <table className="grid" data-testid="phase-cost-table">

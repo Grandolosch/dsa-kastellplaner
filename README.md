@@ -160,6 +160,13 @@ Weitere Umsetzungsentscheidungen:
   Spalte „Miete/Jahr“. Der Reiter **Vermietung** listet alle vermieteten Gebäude und Zonen (sortierbar) mit
   Monats-/Jahresertrag, Baukosten bzw. Bodenwert und Amortisation; dort lassen sich weitere Gebäude markieren.
   Abgewählte Gebäude zählen nicht.
+- **Direkt in der Tabelle bearbeiten:** In der Gebäudeliste lassen sich Name, Typ, Status, Bauphase, Lage (X/Y)
+  und Maße direkt ändern (abschaltbar über „Direkt in der Tabelle bearbeiten“); in den Kostenpositionen Bauphase
+  und Status jedes Gebäudes bzw. Infrastrukturobjekts. Jede Änderung ist ein Undo-Schritt. Bei aktiver Sortierung
+  bleibt die Zeilenfolge während des Bearbeitens stehen, bis neu sortiert wird.
+- **Zum Objekt springen (⌖):** in Gebäudeliste, Kostenpositionen, Vermietung und Prüfprotokoll (auch Klick auf die
+  Meldung) sowie per Doppelklick im Gebäudekatalog: Der Plan zentriert und zoomt auf das Objekt, wählt es aus und
+  hebt es kurz hervor.
 - **Sortierbare Tabellen:** Gebäudeliste, Kostenpositionen (in der Phasenansicht innerhalb jeder Phase),
   Phasenübersicht, Vermietung, Regelpreise und Projekte lassen sich per Klick auf die Spaltenüberschrift auf-
   und absteigend sortieren; ein dritter Klick stellt die ursprüngliche Reihenfolge her. Bearbeitbare Werte
@@ -184,11 +191,12 @@ Weitere Umsetzungsentscheidungen:
   Hypokaustum, Tragregeln, Familienhaus/Anbau, Bevölkerungsszenario, Kollisionen/Grenzen, NaN/negative Werte,
   Torüberschneidungen), Kosten je Bauphase, Zonenerträge, direkter Bodenpreis, Migration v1/v2→v3, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter
   Einträge, Undo/Redo, CSV/SVG/XLSX-Export.
-- `npm run test:e2e` – 13 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
+- `npm run test:e2e` – 14 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
   Aktualisierung von Karte/Preis/Summen und Undo/Redo, Drag mit Fangraster, Zoom ändert keine Daten, Vorlage
   platzieren + Autosave nach Neuladen, ungültiger Import, JSON-Export/Re-Import, Umfriedung umschalten,
   Zonenertrag + Kosten nach Bauphase + neue Bauphase, Bodenpreis direkt eingeben, Pacht aus Bodenpreis,
-  Sortierung der Gebäudeliste, eigener Gebäudetyp mit Vermietung und Reiter Vermietung.
+  Sortierung der Gebäudeliste, eigener Gebäudetyp mit Vermietung und Reiter Vermietung,
+  Bearbeiten direkt in der Tabelle und Sprung zum Gebäude.
 
 ---
 

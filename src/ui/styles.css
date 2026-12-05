@@ -271,3 +271,22 @@ th.sorted .sort-ind { color: var(--sel); }
 .templates .tpl-name { text-align: left; flex: 1; }
 button.full { width: 100%; margin: 4px 0 6px; }
 .rental-tab .btn-row { margin-bottom: 6px; align-items: center; }
+
+/* Sprung zum Objekt */
+.focus-flash { fill: none; stroke: var(--sel); animation: focus-pulse 0.6s ease-in-out 3; }
+@keyframes focus-pulse { 0%, 100% { stroke-opacity: 1; } 50% { stroke-opacity: 0.15; } }
+button.goto { padding: 0 5px; font-size: 13px; line-height: 18px; min-width: 22px; }
+
+/* Direkt bearbeitbare Tabellen */
+.table-tools { margin-bottom: 4px; }
+.cell-flex { display: flex; align-items: center; gap: 4px; }
+table.edit-table td { padding: 1px 4px; }
+table.edit-table td .field { min-width: 0; margin: 0; }
+table.edit-table .cell-name .field { min-width: 150px; flex: 1; }
+table.edit-table .cell-num .field input { width: 52px; text-align: right; }
+table.edit-table td select { max-width: 150px; }
+table.grid td .goto { opacity: 0.6; }
+table.grid tr:hover .goto, table.grid tr.selected .goto { opacity: 1; }
+.issue .goto { margin-right: 2px; }
+table.edit-table td select { min-width: 104px; }
+table.edit-table td.cell-cat select { min-width: 140px; }

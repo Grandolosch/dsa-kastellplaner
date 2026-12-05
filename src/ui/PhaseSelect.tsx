@@ -23,7 +23,7 @@ export function useCreatePhase() {
 }
 
 /** Auswahl der Bauphase mit Eintrag „+ Neue Bauphase …“. */
-export function PhaseSelect({ value, onChange, label = 'Bauphase' }: { value: string; onChange: (name: string) => void; label?: string }) {
+export function PhaseSelect({ value, onChange, label = 'Bauphase', testId }: { value: string; onChange: (name: string) => void; label?: string; testId?: string }) {
   const { project } = useStore();
   const create = useCreatePhase();
   const names = project.phases.map((ph) => ph.name);
@@ -40,6 +40,7 @@ export function PhaseSelect({ value, onChange, label = 'Bauphase' }: { value: st
         } else onChange(v);
       }}
       title="Bauphase wählen oder neu anlegen"
+      testId={testId}
     />
   );
 }

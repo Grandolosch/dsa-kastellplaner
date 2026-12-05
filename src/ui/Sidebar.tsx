@@ -9,7 +9,7 @@ import { newId } from '../domain/defaults';
 import { BUILDING_STATUSES } from '../domain/types';
 
 export function Sidebar() {
-  const { project: p, selection, select, update, notify } = useStore();
+  const { project: p, selection, select, update, notify, focus } = useStore();
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState('');
   const [phase, setPhase] = useState('');
@@ -62,6 +62,8 @@ export function Sidebar() {
         {filtered.map((b) => (
           <li key={b.id}>
             <button
+              onDoubleClick={() => focus({ kind: 'building', id: b.id })}
+              title="Klick: auswählen · Doppelklick: im Plan zeigen"
               className={`catalog-item ${isSelected(selection, 'building', b.id) ? 'selected' : ''} ${b.status}`}
               onClick={(e) =>
                 select(

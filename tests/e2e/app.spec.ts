@@ -157,11 +157,11 @@ test('Zone: Pacht aus geschätztem Bodenpreis', async ({ page }) => {
 
 test('Gebäudeliste nach Spalte sortieren', async ({ page }) => {
   await fresh(page);
-  const firstName = () => page.getByTestId('building-table').locator('tbody tr').first().locator('td').first();
+  const firstRow = () => page.getByTestId('building-table').locator('tbody tr').first();
   await page.getByTestId('sort-total').click();
-  const asc = await firstName().textContent();
+  const asc = await firstRow().getAttribute('data-testid');
   await page.getByTestId('sort-total').click();
-  const desc = await firstName().textContent();
+  const desc = await firstRow().getAttribute('data-testid');
   expect(asc).not.toBe(desc);
   await expect(page.getByTestId('building-table').locator('th.sorted')).toHaveCount(1);
   // Summe bleibt unabhängig von der Sortierung
@@ -190,4 +190,29 @@ test('Eigenen Gebäudetyp anlegen, platzieren und vermieten; Reiter Vermietung',
   await page.getByTestId('b-rental-rate').fill('10');
   await expect(page.getByTestId('b-rental-year')).toHaveText('60,00 D');
   await expect(page.getByTestId('rental-total')).toHaveText('100,00 D');
+});
+
+test('Gebäudeliste direkt bearbeiten (Status, Phase, Maße) und zum Gebäude springen', async ({ page }) => {
+  await fresh(page);
+  // Status in der Tabelle auf „abgewählt“: Kosten entfallen sofort
+  await page.getByTestId('cell-status-building-01').selectOption('abgewählt');
+  await expect(page.getByTestId('header-total')).toHaveText('32.102,00 D');
+  await page.getByTestId('cell-status-building-01').selectOption('geplant');
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
+  // Maß in der Tabelle ändern
+  await page.getByTestId('sort-total').click(); // sortiert – Zeilen dürfen beim Bearbeiten nicht springen
+  const rowsBefore = await page.getByTestId('building-table').locator('tbody tr').evaluateAll((rs) => rs.map((r) => r.getAttribute('data-testid')));
+  await page.getByTestId('cell-width-building-01').fill('12');
+  await expect(page.getByTestId('header-total')).not.toHaveText('34.832,00 D');
+  const rowsAfter = await page.getByTestId('building-table').locator('tbody tr').evaluateAll((rs) => rs.map((r) => r.getAttribute('data-testid')));
+  expect(rowsAfter).toEqual(rowsBefore);
+  // Phase in der Tabelle setzen
+  await page.getByTestId('cell-phase-building-02').selectOption('Erweiterung');
+  await page.getByTestId('tab-kosten').click();
+  await expect(page.getByTestId('phase-cost-table')).toContainText('Erweiterung');
+  // Sprung zum Gebäude aus dem Prüfprotokoll / der Liste
+  await page.getByTestId('tab-gebaeude').click();
+  await page.getByTestId('goto-building-05').click();
+  await expect(page.getByTestId('focus-flash')).toBeVisible();
+  await expect(page.getByTestId('building-editor')).toContainText('Mannschaftsbaracke 5');
 });
