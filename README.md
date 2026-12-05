@@ -178,6 +178,9 @@ Weitere Umsetzungsentscheidungen:
   Hofpflaster S. 124–125, folgt der Regelvariante; Überschneidungen mit Pflasterflächen werden nur einmal
   berechnet) oder *eigener Belag* (z. B. Kies, Bohlen) mit eigenem Preis je Rechtschritt (Planungsannahme).
   Befestigte Straßen haben Bauphase und Status und erscheinen als Kostenposition.
+- **Einfügen an der Klickstelle:** Der letzte Klick in den Plan wird mit einem orangefarbenen Fadenkreuz markiert.
+  Neue Gebäude, Gebäudetypen, Brunnen, Pflaster, Hofmauern, Kanäle, Parzellen, Wege und Zonen entstehen mittig
+  an dieser Stelle (auf das Fangraster gesetzt). Ohne Klick gilt wie bisher die Grundstücksmitte bzw. ein freier Platz.
 - **Sortierbare Tabellen:** Gebäudeliste, Kostenpositionen (in der Phasenansicht innerhalb jeder Phase),
   Phasenübersicht, Vermietung, Regelpreise und Projekte lassen sich per Klick auf die Spaltenüberschrift auf-
   und absteigend sortieren; ein dritter Klick stellt die ursprüngliche Reihenfolge her. Bearbeitbare Werte
@@ -202,7 +205,7 @@ Weitere Umsetzungsentscheidungen:
   Hypokaustum, Tragregeln, Familienhaus/Anbau, Bevölkerungsszenario, Kollisionen/Grenzen, NaN/negative Werte,
   Torüberschneidungen), Kosten je Bauphase, Zonenerträge, direkter Bodenpreis, Migration v1/v2→v3, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter
   Einträge, Undo/Redo, CSV/SVG/XLSX-Export.
-- `npm run test:e2e` – 17 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
+- `npm run test:e2e` – 18 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
   Aktualisierung von Karte/Preis/Summen und Undo/Redo, Drag mit Fangraster, Zoom ändert keine Daten, Vorlage
   platzieren + Autosave nach Neuladen, ungültiger Import, JSON-Export/Re-Import, Umfriedung umschalten,
   Zonenertrag + Kosten nach Bauphase + neue Bauphase, Bodenpreis direkt eingeben, Pacht aus Bodenpreis,

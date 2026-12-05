@@ -47,7 +47,7 @@ const MIN_SCALE = 0.3;
 const MAX_SCALE = 80;
 
 export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGElement | null> }) {
-  const { project: p, derived, selection, select, update, focusRequest } = useStore();
+  const { project: p, derived, selection, select, update, focusRequest, anchor, setAnchor } = useStore();
   const [flash, setFlash] = useState<{ r: Rect; n: number } | null>(null);
   const focusedNow = useRef(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -309,6 +309,12 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
         width={size.w}
         height={size.h}
         onPointerDown={(e) => (e.button === 0 || e.button === 1 ? startPan(e) : undefined)}
+        onPointerDownCapture={(e) => {
+          // Letzten Klick merken: dort werden neue Elemente eingefügt (auf Raster gefangen)
+          if (e.button !== 0) return;
+          const w = toWorld(e.clientX, e.clientY);
+          setAnchor({ x: snap(w.x, s.grid, s.snap), y: snap(w.y, s.grid, s.snap) });
+        }}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
@@ -535,6 +541,16 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
                 ))}
               </text>
             ))}
+          </g>
+        )}
+
+        {/* Einfügepunkt für neue Elemente */}
+        {anchor && (
+          <g className="anchor-mark" pointerEvents="none" data-testid="anchor-mark">
+            <title>Hier werden neue Elemente eingefügt</title>
+            <circle cx={anchor.x} cy={anchor.y} r={6 * px} strokeWidth={1.5 * px} />
+            <line x1={anchor.x - 10 * px} y1={anchor.y} x2={anchor.x + 10 * px} y2={anchor.y} strokeWidth={1.5 * px} />
+            <line x1={anchor.x} y1={anchor.y - 10 * px} x2={anchor.x} y2={anchor.y + 10 * px} strokeWidth={1.5 * px} />
           </g>
         )}
 

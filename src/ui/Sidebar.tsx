@@ -7,10 +7,11 @@ import { categoryColor, categoryLabel } from './colors';
 import { createTemplate, findFreeSpot } from '../state/operations';
 import { usePlaceTemplate } from './usePlaceTemplate';
 import { newId } from '../domain/defaults';
+import { snap } from '../geometry/geometry';
 import { BUILDING_STATUSES } from '../domain/types';
 
 export function Sidebar() {
-  const { project: p, derived, selection, select, update, notify, focus } = useStore();
+  const { project: p, derived, selection, select, update, notify, focus, anchor } = useStore();
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState('');
   const [phase, setPhase] = useState('');
@@ -29,7 +30,11 @@ export function Sidebar() {
     const l = lineById.get(`b-${id}`);
     return l ? paidClass(paymentState(p, l)) : '';
   };
-  const center = { x: Math.round(p.site.width / 2), y: Math.round(p.site.depth / 2) };
+  // Einfügepunkt: letzter Klick im Plan, sonst Mitte des Grundstücks
+  const center = anchor ?? { x: Math.round(p.site.width / 2), y: Math.round(p.site.depth / 2) };
+  const sn = (v: number) => snap(v, p.settings.grid, p.settings.snap);
+  /** Rechteck der Größe w × h mittig auf den Einfügepunkt setzen */
+  const around = (w: number, h: number) => ({ x: sn(center.x - w / 2), y: sn(center.y - h / 2) });
 
   const placeTemplate = usePlaceTemplate();
 
@@ -122,13 +127,18 @@ export function Sidebar() {
 
       <details className="section" open>
         <summary>Werkzeuge</summary>
+        <p className="muted small" data-testid="anchor-hint">
+          {anchor ? `Neue Elemente entstehen an der zuletzt angeklickten Stelle (X ${Math.round(anchor.x)}, Y ${Math.round(anchor.y)}).` : 'Tipp: In den Plan klicken – dort entstehen neue Elemente.'}
+        </p>
         <div className="tools">
           <button onClick={() => select({ kind: 'site', id: 'site' })}>Grundstück & Umfriedung</button>
           <button
             onClick={() => {
               const id = newId('building');
               update((d) => {
-                const spot = findFreeSpot(d as typeof p, { width: 10, depth: 6 }, { x: 0, y: 0, width: d.site.width, depth: d.site.depth }) ?? center;
+                const spot = anchor
+                  ? around(10, 6)
+                  : findFreeSpot(d as typeof p, { width: 10, depth: 6 }, { x: 0, y: 0, width: d.site.width, depth: d.site.depth }) ?? center;
                 d.buildings.push({
                   id,
                   name: 'Neues Gebäude',
@@ -171,7 +181,7 @@ export function Sidebar() {
           <button
             onClick={() => {
               const id = newId('paving');
-              update((d) => void d.infrastructure.paving.push({ id, name: `Pflaster ${d.infrastructure.paving.length + 1}`, x: center.x - 5, y: center.y - 5, width: 10, depth: 10, phase: firstPhase, status: 'geplant' }));
+              update((d) => void d.infrastructure.paving.push({ id, name: `Pflaster ${d.infrastructure.paving.length + 1}`, ...around(10, 10), width: 10, depth: 10, phase: firstPhase, status: 'geplant' }));
               select({ kind: 'paving', id });
             }}
           >
@@ -205,8 +215,8 @@ export function Sidebar() {
               const base = reserve ?? { x: 0, y: p.site.depth + 2, width: p.site.width, depth: 40 };
               const existing = p.parcels.length;
               const perRow = Math.max(1, Math.floor(base.width / (w + 2)));
-              const x = base.x + 1 + (existing % perRow) * (w + 2);
-              const y = base.y + 1 + Math.floor(existing / perRow) * (dpt + 2);
+              const x = anchor ? around(w, dpt).x : base.x + 1 + (existing % perRow) * (w + 2);
+              const y = anchor ? around(w, dpt).y : base.y + 1 + Math.floor(existing / perRow) * (dpt + 2);
               update((d) => void d.parcels.push({ id, name: `Parzelle ${existing + 1}`, x, y, width: w, depth: dpt, purchased: false, phase: d.phases[1]?.name ?? firstPhase }));
               select({ kind: 'parcel', id });
             }}
@@ -217,7 +227,7 @@ export function Sidebar() {
           <button
             onClick={() => {
               const id = newId('road');
-              update((d) => void d.roads.push({ id, name: 'Neuer Weg', x: center.x - 10, y: center.y, width: 20, depth: 3 }));
+              update((d) => void d.roads.push({ id, name: 'Neuer Weg', ...around(20, 3), width: 20, depth: 3 }));
               select({ kind: 'road', id });
             }}
           >
@@ -226,7 +236,7 @@ export function Sidebar() {
           <button
             onClick={() => {
               const id = newId('zone');
-              update((d) => void d.zones.push({ id, name: 'Neue Zone', x: center.x - 10, y: center.y - 10, width: 20, depth: 20, kind: 'zone', purchased: false, income: { mode: 'keine', amountD: 0, period: 'jahr', note: '' } }));
+              update((d) => void d.zones.push({ id, name: 'Neue Zone', ...around(20, 20), width: 20, depth: 20, kind: 'zone', purchased: false, income: { mode: 'keine', amountD: 0, period: 'jahr', note: '' } }));
               select({ kind: 'zone', id });
             }}
           >

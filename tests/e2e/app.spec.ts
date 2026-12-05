@@ -265,3 +265,20 @@ test('Straßenart einstellen: gepflastert kostet, unbefestigt nicht', async ({ p
   await page.getByTestId('road-surface').selectOption('unbefestigt');
   await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
 });
+
+test('Neue Elemente entstehen an der zuletzt angeklickten Stelle', async ({ page }) => {
+  await fresh(page);
+  await expect(page.getByTestId('anchor-mark')).toHaveCount(0);
+  // eine Stelle im sichtbaren Plan anklicken
+  const map = await page.locator('.map-svg').boundingBox();
+  await page.mouse.click(map!.x + map!.width * 0.85, map!.y + map!.height * 0.55);
+  await expect(page.getByTestId('anchor-mark')).toBeVisible();
+  const hint = await page.getByTestId('anchor-hint').textContent();
+  const [, ax, ay] = hint!.match(/X (\d+), Y (\d+)/)!.map(Number);
+  await page.getByTestId('add-building').click();
+  // neues Gebäude 10 × 6 Schritt mittig auf dem Klickpunkt
+  const x = Number(await page.getByTestId('b-x').inputValue());
+  const y = Number(await page.getByTestId('b-y').inputValue());
+  expect(Math.abs(x + 5 - ax)).toBeLessThanOrEqual(3); // Fangraster
+  expect(Math.abs(y + 3 - ay)).toBeLessThanOrEqual(3);
+});

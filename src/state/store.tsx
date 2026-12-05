@@ -32,6 +32,8 @@ interface State {
   message: { text: string; level: 'info' | 'error' } | null;
   /** Anfrage an den Plan, zu einem Objekt zu springen (n zählt hoch, damit Wiederholungen wirken) */
   focus: (SelectionItem & { n: number }) | null;
+  /** Zuletzt im Plan angeklickte Stelle (Weltkoordinaten); dort entstehen neue Elemente */
+  anchor: { x: number; y: number } | null;
 }
 
 type Action =
@@ -41,7 +43,8 @@ type Action =
   | { type: 'replace'; project: Project }
   | { type: 'select'; selection: SelectionItem[] }
   | { type: 'message'; message: State['message'] }
-  | { type: 'focus'; item: SelectionItem };
+  | { type: 'focus'; item: SelectionItem }
+  | { type: 'anchor'; point: { x: number; y: number } | null };
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
@@ -57,6 +60,8 @@ function reducer(state: State, action: Action): State {
       return { ...state, selection: action.selection };
     case 'message':
       return { ...state, message: action.message };
+    case 'anchor':
+      return { ...state, anchor: action.point };
     case 'focus':
       return { ...state, selection: [action.item], focus: { ...action.item, n: (state.focus?.n ?? 0) + 1 } };
   }
@@ -86,6 +91,9 @@ interface Ctx {
   /** Objekt auswählen und im Plan dorthin springen (zentrieren, zoomen, kurz hervorheben) */
   focus: (item: SelectionItem) => void;
   focusRequest: State['focus'];
+  /** Einfügepunkt für neue Elemente (letzter Klick im Plan) */
+  anchor: State['anchor'];
+  setAnchor: (point: { x: number; y: number } | null) => void;
 }
 
 const StoreContext = createContext<Ctx | null>(null);
@@ -96,6 +104,7 @@ export function StoreProvider({ initial, initialMessage, children }: { initial: 
     selection: [],
     message: initialMessage ? { text: initialMessage, level: 'error' as const } : null,
     focus: null,
+    anchor: null,
   }));
   const project = state.history.present;
 
@@ -141,6 +150,7 @@ export function StoreProvider({ initial, initialMessage, children }: { initial: 
   }, []);
 
   const focus = useCallback((item: SelectionItem) => dispatch({ type: 'focus', item }), []);
+  const setAnchor = useCallback((point: { x: number; y: number } | null) => dispatch({ type: 'anchor', point }), []);
 
   const value: Ctx = {
     project,
@@ -157,6 +167,8 @@ export function StoreProvider({ initial, initialMessage, children }: { initial: 
     notify,
     focus,
     focusRequest: state.focus,
+    anchor: state.anchor,
+    setAnchor,
   };
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

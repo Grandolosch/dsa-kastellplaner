@@ -319,3 +319,7 @@ tr.pay-row.paid td { color: var(--paid-text); font-weight: 600; }
 tr.pay-row.open td { color: #8a4b12; }
 .header select { max-width: 130px; }
 @media (max-width: 1439px) { .hdr-paid { display: none; } }
+
+/* Einfügepunkt (letzter Klick) */
+.anchor-mark circle { fill: rgba(217, 130, 43, 0.15); stroke: var(--sel); }
+.anchor-mark line { stroke: var(--sel); }
