@@ -236,11 +236,18 @@ export type ZoneKind = 'zone' | 'reserve';
  * Beträge in Dukaten je gewähltem Zeitraum.
  */
 export interface ZoneIncome {
-  mode: 'keine' | 'pauschal' | 'proRechtschritt';
+  mode: 'keine' | 'pauschal' | 'proRechtschritt' | 'bodenwert';
   amountD: number;
   period: 'jahr' | 'monat';
   note: string;
+  /** Nur Modus „bodenwert“: geschätzter Bodenpreis in Silbertaler je Rechtschritt */
+  landPriceS?: number;
+  /** Nur Modus „bodenwert“: jährliche Pacht als Anteil des Bodenwerts (0,05 = 5 %) – Planungsannahme */
+  leaseRate?: number;
 }
+
+/** Vorschlag für den Pachtsatz (Planungsannahme, keine DSA-Regel) */
+export const DEFAULT_LEASE_RATE = 0.05;
 
 export interface Zone extends Rect {
   id: string;

@@ -2,7 +2,7 @@ import { useStore, type SelectionItem } from '../state/store';
 import { BuildingEditor } from './BuildingEditor';
 import { CheckField, NumberField, Section, SelectField, TextField } from './controls';
 import { formatArea, formatD, formatLen, formatNum } from './format';
-import { BUILDING_STATUSES, GROUNDS, LAND_TYPES, ORIEL_TYPES, SIDES } from '../domain/types';
+import { BUILDING_STATUSES, GROUNDS, LAND_TYPES, ORIEL_TYPES, SIDES, DEFAULT_LEASE_RATE } from '../domain/types';
 import type { Draft } from 'immer';
 import type { Project } from '../domain/types';
 import { enclosureGeometry, polylineLength, rectArea, sideLength, footprintRect, intersection, unionArea } from '../geometry/geometry';
@@ -10,7 +10,7 @@ import { enclosurePricePerStepS, gatehouseCostS, landPricePerAreaS, landSummary,
 import { newId } from '../domain/defaults';
 import { IssueList } from './IssueList';
 import { PhaseSelect } from './PhaseSelect';
-import { zoneAnnualIncomeD } from '../rules/income';
+import { zoneAnnualIncomeD, zoneLandValueD } from '../rules/income';
 
 export function Inspector() {
   const { project: p, selection } = useStore();
@@ -416,11 +416,50 @@ function ZoneEditor({ id }: { id: string }) {
             { value: 'keine', label: 'kein Ertrag' },
             { value: 'pauschal', label: 'Pauschalbetrag' },
             { value: 'proRechtschritt', label: 'Betrag je Rechtschritt' },
+            { value: 'bodenwert', label: 'Pacht aus geschätztem Bodenpreis' },
           ]}
-          onChange={(v) => set('im', (x) => void (x.income.mode = v))}
+          onChange={(v) =>
+            set('im', (x) => {
+              x.income.mode = v;
+              if (v === 'bodenwert') {
+                if (x.income.landPriceS === undefined) x.income.landPriceS = landPricePerAreaS(p);
+                if (x.income.leaseRate === undefined) x.income.leaseRate = DEFAULT_LEASE_RATE;
+              }
+            })
+          }
           testId="zone-income-mode"
         />
-        {z.income.mode !== 'keine' && (
+        {z.income.mode === 'bodenwert' && (
+          <>
+            <div className="grid2">
+              <NumberField
+                label="Geschätzter Bodenpreis"
+                unit="S/Rechtschritt"
+                min={0}
+                value={z.income.landPriceS ?? 0}
+                onChange={(v) => set('ilp', (x) => void (x.income.landPriceS = v))}
+                title={`Bodenpreis des Kastellgrundstücks derzeit ${formatNum(landPricePerAreaS(p))} S/Rechtschritt; 10 S = 1 D`}
+                testId="zone-income-landprice"
+              />
+              <NumberField
+                label="Pachtsatz pro Jahr"
+                percent
+                min={0}
+                max={1}
+                value={z.income.leaseRate ?? DEFAULT_LEASE_RATE}
+                onChange={(v) => set('ilr', (x) => void (x.income.leaseRate = v))}
+                title="Anteil des Bodenwerts, der jährlich als Pacht eingenommen wird (Planungsannahme)"
+                testId="zone-income-leaserate"
+              />
+            </div>
+            <button className="link" onClick={() => set('ilp', (x) => void (x.income.landPriceS = landPricePerAreaS(p)))}>
+              Bodenpreis des Kastellgrundstücks übernehmen ({formatNum(landPricePerAreaS(p))} S)
+            </button>
+            <div className="kv"><span>Bodenwert der Zone</span><span data-testid="zone-land-value">{formatD(zoneLandValueD(z))}</span></div>
+            <TextField label="Notiz (Pächter, Nutzung)" value={z.income.note} onChange={(v) => set('in', (x) => void (x.income.note = v))} />
+          </>
+        )}
+        {(z.income.mode === 'pauschal' || z.income.mode === 'proRechtschritt') && (
           <>
             <div className="grid2">
               <NumberField

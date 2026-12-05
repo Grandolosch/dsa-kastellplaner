@@ -141,3 +141,16 @@ test('Bodenpreis direkt eingeben', async ({ page }) => {
   // 19.200 RS × 5 S = 9.600 D zusätzlich
   await expect(page.getByTestId('header-total')).toHaveText('44.432,00 D');
 });
+
+test('Zone: Pacht aus geschätztem Bodenpreis', async ({ page }) => {
+  await fresh(page);
+  await page.getByRole('button', { name: '+ Zone/Reserve' }).click();
+  await page.getByTestId('zone-income-mode').selectOption('bodenwert');
+  // 20 × 20 Schritt = 400 RS × 30 S = 1.200 D Bodenwert, 5 % = 60 D/Jahr
+  await page.getByTestId('zone-income-landprice').fill('30');
+  await expect(page.getByTestId('zone-land-value')).toHaveText('1.200,00 D');
+  await expect(page.getByTestId('zone-income-year')).toHaveText('60,00 D');
+  await page.getByTestId('zone-income-leaserate').fill('10');
+  await expect(page.getByTestId('zone-income-year')).toHaveText('120,00 D');
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
+});

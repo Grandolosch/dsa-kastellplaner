@@ -179,10 +179,12 @@ export const projectSchema = z.object({
       kind: z.enum(['zone', 'reserve']),
       purchased: z.boolean(),
       income: z.object({
-        mode: z.enum(['keine', 'pauschal', 'proRechtschritt']),
+        mode: z.enum(['keine', 'pauschal', 'proRechtschritt', 'bodenwert']),
         amountD: nn,
         period: z.enum(['jahr', 'monat']),
         note: z.string(),
+        landPriceS: nn.optional(),
+        leaseRate: z.number().min(0).max(1).optional(),
       }),
     }),
   ),

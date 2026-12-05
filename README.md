@@ -150,7 +150,9 @@ Weitere Umsetzungsentscheidungen:
   Phasenauswahl (Gebäude, Infrastruktur, Kopfzeilenfilter, Kostenreiter); im Reiter *Bauphasen* lassen sie sich
   umbenennen, umsortieren (↑/↓) und – wenn leer – löschen.
 - **Ertragswert von Zonen (Planungsannahme, keine DSA-Regel):** Jede Zone/Reserve kann einen Ertrag haben
-  (z. B. Untervermietung, Pacht) – pauschal oder je Rechtschritt, pro Jahr oder pro Monat. Erträge werden
+  (z. B. Untervermietung, Pacht) – pauschal oder je Rechtschritt, pro Jahr oder pro Monat, oder als **Pacht aus
+  geschätztem Bodenpreis**: Fläche × Bodenpreis (S/Rechtschritt) = Bodenwert, davon ein jährlicher Pachtsatz
+  (Vorschlag 5 %, frei änderbar; der Bodenpreis des Kastellgrundstücks lässt sich per Knopf übernehmen). Erträge werden
   getrennt ausgewiesen (Kostenreiter, Übersicht, Plan-Beschriftung, XLSX-Blatt „Zonen und Erträge“) und nie mit
   den Baukosten verrechnet; angegeben wird zusätzlich, nach wie vielen Jahren die Kosten gedeckt wären.
   Projektschema v3; ältere Dateien (v1/v2) werden beim Laden automatisch ohne Ertrag ergänzt.
@@ -159,15 +161,15 @@ Weitere Umsetzungsentscheidungen:
 
 ## Tests
 
-- `npm test` – 61 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
+- `npm test` – 62 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
   Resize, Drehung, Kopie, Regelvarianten, Wehrmauer, keine Umfriedung, Grundstück Dorf/Wildnis/Reserven, Keller,
   Hypokaustum, Tragregeln, Familienhaus/Anbau, Bevölkerungsszenario, Kollisionen/Grenzen, NaN/negative Werte,
   Torüberschneidungen), Kosten je Bauphase, Zonenerträge, direkter Bodenpreis, Migration v1/v2→v3, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter
   Einträge, Undo/Redo, CSV/SVG/XLSX-Export.
-- `npm run test:e2e` – 10 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
+- `npm run test:e2e` – 11 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
   Aktualisierung von Karte/Preis/Summen und Undo/Redo, Drag mit Fangraster, Zoom ändert keine Daten, Vorlage
   platzieren + Autosave nach Neuladen, ungültiger Import, JSON-Export/Re-Import, Umfriedung umschalten,
-  Zonenertrag + Kosten nach Bauphase + neue Bauphase, Bodenpreis direkt eingeben.
+  Zonenertrag + Kosten nach Bauphase + neue Bauphase, Bodenpreis direkt eingeben, Pacht aus Bodenpreis.
 
 ---
 

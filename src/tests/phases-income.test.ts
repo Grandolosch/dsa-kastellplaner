@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
 import { createStartProject, EXPECTED } from '../data/startProject';
 import { costLines, summarize } from '../rules/costs';
-import { incomeSummary, zoneAnnualIncomeD } from '../rules/income';
+import { incomeSummary, zoneAnnualIncomeD, zoneLandValueD } from '../rules/income';
 import { loadProject } from '../domain/migrate';
 import type { Zone } from '../domain/types';
 
@@ -43,6 +43,14 @@ describe('Erträge aus Zonen', () => {
     expect(zoneAnnualIncomeD(zone({ mode: 'pauschal', amountD: 50, period: 'jahr', note: '' }))).toBe(50);
     expect(zoneAnnualIncomeD(zone({ mode: 'proRechtschritt', amountD: 0.5, period: 'jahr', note: '' }))).toBe(100);
     expect(zoneAnnualIncomeD(zone({ mode: 'pauschal', amountD: 4, period: 'monat', note: '' }))).toBe(48);
+  });
+
+  it('Pacht aus geschätztem Bodenpreis: 200 RS × 25 S = 500 D Bodenwert, 5 % = 25 D/Jahr', () => {
+    const z = zone({ mode: 'bodenwert', amountD: 0, period: 'monat', note: '', landPriceS: 25, leaseRate: 0.05 });
+    expect(zoneLandValueD(z)).toBeCloseTo(500, 6);
+    expect(zoneAnnualIncomeD(z)).toBeCloseTo(25, 6);
+    // ohne Pachtsatz gilt der Vorschlag 5 %
+    expect(zoneAnnualIncomeD(zone({ mode: 'bodenwert', amountD: 0, period: 'jahr', note: '', landPriceS: 25 }))).toBeCloseTo(25, 6);
   });
 
   it('Summe und Amortisation, Baukosten bleiben unverändert', () => {

@@ -4,7 +4,10 @@ import { footprintRect, gateCenter, gatehouseRect, gateInterval, niceLength } fr
 import { RULE_META, getRuleValue, SOURCE_RULES, VARIANT_INFO } from '../rules/source';
 import { populationSummary } from '../population/population';
 import { projectIssues } from '../rules/checks';
-import { incomeSummary, zoneAnnualIncomeD } from '../rules/income';
+import { incomeSummary, zoneAnnualIncomeD, zoneLandValueD } from '../rules/income';
+import { DEFAULT_LEASE_RATE } from '../domain/types';
+
+const formatPct = (x: number) => `${Math.round(x * 1000) / 10} %`;
 
 /** Reine Exportfunktionen (ohne DOM), testbar in Node. */
 
@@ -245,13 +248,21 @@ export async function buildXlsx(p: Project): Promise<ArrayBuffer> {
   const zs = wb.addWorksheet('Zonen und Erträge');
   zs.columns = [
     { header: 'ID', width: 16 }, { header: 'Name', width: 28 }, { header: 'Art', width: 10 }, { header: 'Fläche (RS)', width: 12 },
-    { header: 'erworben', width: 9 }, { header: 'Ertragsart', width: 16 }, { header: 'Betrag (D)', width: 12 }, { header: 'Zeitraum', width: 10 },
+    { header: 'erworben', width: 9 }, { header: 'Ertragsart', width: 16 }, { header: 'Betrag (D)', width: 12 }, { header: 'Zeitraum / Basis', width: 22 },
     { header: 'Ertrag pro Jahr (D)', width: 16 }, { header: 'Notiz', width: 36 },
   ];
   zs.getRow(1).font = bold;
   for (const z of p.zones) {
-    const modeLabel = z.income.mode === 'pauschal' ? 'pauschal' : z.income.mode === 'proRechtschritt' ? 'je Rechtschritt' : 'kein Ertrag';
-    const r = zs.addRow([z.id, z.name, z.kind, z.width * z.depth, z.purchased ? 'ja' : 'nein', modeLabel, z.income.amountD, z.income.period === 'monat' ? 'Monat' : 'Jahr', zoneAnnualIncomeD(z), z.income.note]);
+    const m = z.income.mode;
+    const lease = m === 'bodenwert';
+    const modeLabel = m === 'pauschal' ? 'pauschal' : m === 'proRechtschritt' ? 'je Rechtschritt' : lease ? `Pacht ${formatPct(z.income.leaseRate ?? DEFAULT_LEASE_RATE)} vom Bodenwert` : 'kein Ertrag';
+    const r = zs.addRow([
+      z.id, z.name, z.kind, z.width * z.depth, z.purchased ? 'ja' : 'nein', modeLabel,
+      lease ? zoneLandValueD(z) : z.income.amountD,
+      lease ? `Bodenwert (${z.income.landPriceS ?? 0} S/RS)` : z.income.period === 'monat' ? 'Monat' : 'Jahr',
+      zoneAnnualIncomeD(z), z.income.note,
+    ]);
+    r.getCell(7).numFmt = '#,##0.00';
     r.getCell(9).numFmt = '#,##0.00';
   }
   const zt = zs.addRow(['', 'Summe', '', '', '', '', '', '', inc.annualD, 'Planungsannahme, keine DSA-Regel']);
