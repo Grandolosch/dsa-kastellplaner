@@ -284,3 +284,10 @@ export function setObjectPhaseStatus(p: Project, id: string, field: 'phase' | 's
   }
   return false;
 }
+
+/** Zahlung einer Kostenposition setzen (Dukaten); 0 oder null entfernt die Markierung */
+export function setLinePayment(p: Project, lineId: string, amountD: number | null): void {
+  if (!p.payments) p.payments = {};
+  if (amountD === null || !(amountD > 0)) delete p.payments[lineId];
+  else p.payments[lineId] = amountD;
+}

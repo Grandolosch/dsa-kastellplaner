@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useStore, isSelected } from '../state/store';
-import { buildingCost } from '../rules/costs';
+import { buildingCost, paymentState } from '../rules/costs';
+import { paidClass } from './PaidCell';
 import { formatD, formatNum } from './format';
 import { categoryColor, categoryLabel } from './colors';
 import { createTemplate, findFreeSpot } from '../state/operations';
@@ -9,7 +10,7 @@ import { newId } from '../domain/defaults';
 import { BUILDING_STATUSES } from '../domain/types';
 
 export function Sidebar() {
-  const { project: p, selection, select, update, notify, focus } = useStore();
+  const { project: p, derived, selection, select, update, notify, focus } = useStore();
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState('');
   const [phase, setPhase] = useState('');
@@ -23,6 +24,11 @@ export function Sidebar() {
       (!status || b.status === status),
   );
   const firstPhase = p.phases[0]?.name ?? 'Kastell';
+  const lineById = new Map(derived.lines.map((l) => [l.id, l]));
+  const paidLine = (id: string) => {
+    const l = lineById.get(`b-${id}`);
+    return l ? paidClass(paymentState(p, l)) : '';
+  };
   const center = { x: Math.round(p.site.width / 2), y: Math.round(p.site.depth / 2) };
 
   const placeTemplate = usePlaceTemplate();
@@ -64,7 +70,7 @@ export function Sidebar() {
             <button
               onDoubleClick={() => focus({ kind: 'building', id: b.id })}
               title="Klick: auswählen · Doppelklick: im Plan zeigen"
-              className={`catalog-item ${isSelected(selection, 'building', b.id) ? 'selected' : ''} ${b.status}`}
+              className={`catalog-item ${isSelected(selection, 'building', b.id) ? 'selected' : ''} ${b.status} ${paidLine(b.id)}`}
               onClick={(e) =>
                 select(
                   e.shiftKey

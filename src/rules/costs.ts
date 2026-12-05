@@ -492,6 +492,16 @@ export interface CostSummary {
   plannedD: number;
   byCategoryD: Record<string, number>;
   byPhase: PhaseSummary[];
+  /** als bezahlt markierte Kostenpositionen (höchstens bis zu ihrem Betrag) */
+  paidLinesD: number;
+  /** weitere Zahlungen je Bauphase (Reiter Bauphasen) */
+  extraPaidD: number;
+  /** bereits bezahlt gesamt = Positionen + weitere Zahlungen */
+  paidD: number;
+  /** noch zu zahlen (ohne Reserve) */
+  openD: number;
+  /** noch zu zahlen inkl. Reserve */
+  openBudgetD: number;
 }
 
 export interface PhaseSummary {
@@ -505,7 +515,25 @@ export interface PhaseSummary {
   existingD: number;
   plannedD: number;
   cumulativeD: number;
+  /** bezahlt gesamt in dieser Phase (markierte Positionen + weitere Zahlungen) */
   paidD: number;
+  paidLinesD: number;
+  extraPaidD: number;
+  openD: number;
+}
+
+/** Bezahlter Betrag einer Kostenposition in Dukaten (begrenzt auf ihren aktuellen Betrag) */
+export function linePaidD(p: Project, l: CostLine): number {
+  const paid = num(p.payments?.[l.id] ?? 0);
+  return Math.max(0, Math.min(paid, sToD(l.amountS, p.rules)));
+}
+
+/** Zahlungsstand einer Kostenposition */
+export function paymentState(p: Project, l: CostLine): 'bezahlt' | 'teilweise' | 'offen' {
+  const amount = sToD(l.amountS, p.rules);
+  const paid = num(p.payments?.[l.id] ?? 0);
+  if (paid <= 0) return 'offen';
+  return paid >= amount - 0.005 ? 'bezahlt' : 'teilweise';
 }
 
 export function summarize(p: Project, lines: CostLine[] = costLines(p)): CostSummary {
@@ -522,9 +550,12 @@ export function summarize(p: Project, lines: CostLine[] = costLines(p)): CostSum
   const phaseNames = [...p.phases.map((ph) => ph.name)];
   for (const l of lines) if (!phaseNames.includes(l.phase)) phaseNames.push(l.phase);
   let cumulative = 0;
+  const paidOf = (f: (l: CostLine) => boolean) => lines.filter(f).reduce((s, l) => s + linePaidD(p, l), 0);
   const byPhase = phaseNames.map((phase) => {
     const totalPhaseD = sum((l) => l.phase === phase);
     cumulative += totalPhaseD;
+    const paidLinesD = paidOf((l) => l.phase === phase);
+    const extraPaidD = num(p.phases.find((ph) => ph.name === phase)?.paidD);
     return {
       phase,
       buildingsD: sum((l) => l.phase === phase && l.group === 'Gebäude'),
@@ -535,9 +566,15 @@ export function summarize(p: Project, lines: CostLine[] = costLines(p)): CostSum
       existingD: sum((l) => l.phase === phase && l.status === 'bestehend'),
       plannedD: sum((l) => l.phase === phase && l.status === 'geplant'),
       cumulativeD: cumulative,
-      paidD: num(p.phases.find((ph) => ph.name === phase)?.paidD),
+      paidD: paidLinesD + extraPaidD,
+      paidLinesD,
+      extraPaidD,
+      openD: Math.max(0, totalPhaseD - paidLinesD - extraPaidD),
     };
   });
+  const paidLinesD = paidOf(() => true);
+  const extraPaidD = byPhase.reduce((s, x) => s + x.extraPaidD, 0);
+  const paidD = paidLinesD + extraPaidD;
   return {
     buildingsD,
     infrastructureD,
@@ -549,6 +586,11 @@ export function summarize(p: Project, lines: CostLine[] = costLines(p)): CostSum
     plannedD: sum((l) => l.status === 'geplant'),
     byCategoryD,
     byPhase,
+    paidLinesD,
+    extraPaidD,
+    paidD,
+    openD: Math.max(0, totalD - paidD),
+    openBudgetD: Math.max(0, totalD + reserveD - paidD),
   };
 }
 

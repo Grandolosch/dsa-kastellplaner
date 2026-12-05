@@ -117,3 +117,34 @@ describe('Phase/Status von Umfriedung und Grunderwerb', () => {
     expect(loadProject(JSON.parse(JSON.stringify(p))).site.status).toBe('bestehend');
   });
 });
+
+describe('Zahlungen', () => {
+  it('bezahlte Positionen, Teilzahlung, weitere Zahlungen, offen', async () => {
+    const { setLinePayment } = await import('../state/operations');
+    const { paymentState, linePaidD } = await import('../rules/costs');
+    const p0 = createStartProject();
+    const b = p0.buildings[0];
+    const cost = buildingCost(b, p0.rules, p0.variants).totalD;
+    const p = produce(p0, (d) => {
+      setLinePayment(d, `b-${b.id}`, cost); // voll bezahlt
+      setLinePayment(d, 'enclosure', 100); // teilweise
+      d.phases[0].paidD = 50; // Anzahlung ohne Position
+    });
+    const lines = costLines(p);
+    const s = summarize(p, lines);
+    expect(paymentState(p, lines.find((l) => l.id === `b-${b.id}`)!)).toBe('bezahlt');
+    expect(paymentState(p, lines.find((l) => l.id === 'enclosure')!)).toBe('teilweise');
+    expect(s.paidLinesD).toBeCloseTo(cost + 100, 6);
+    expect(s.paidD).toBeCloseTo(cost + 150, 6);
+    expect(s.openD).toBeCloseTo(EXPECTED.totalD - cost - 150, 6);
+    expect(s.byPhase[0].openD).toBeCloseTo(s.byPhase[0].totalD - cost - 150, 6);
+    expect(s.totalD).toBeCloseTo(EXPECTED.totalD, 6); // Zahlungen ändern die Baukosten nicht
+    // Überzahlung zählt höchstens bis zum Betrag
+    const over = produce(p, (d) => void setLinePayment(d, `b-${b.id}`, cost * 3));
+    expect(linePaidD(over, costLines(over).find((l) => l.id === `b-${b.id}`)!)).toBeCloseTo(cost, 6);
+    // abwählen entfernt die Markierung
+    const off = produce(p, (d) => void setLinePayment(d, 'enclosure', null));
+    expect(off.payments?.enclosure).toBeUndefined();
+    expect(loadProject(JSON.parse(JSON.stringify(p))).payments?.[`b-${b.id}`]).toBeCloseTo(cost, 6);
+  });
+});

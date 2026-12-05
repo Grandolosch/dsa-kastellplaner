@@ -211,6 +211,7 @@ export const projectSchema = z.object({
     }),
   ),
   phases: z.array(z.object({ id: z.string(), name: z.string(), paidD: nn })),
+  payments: z.record(z.string(), nn).optional(),
   rules,
   variants: z.object({
     fachwerkUpper: z.enum(['text', 'table']),

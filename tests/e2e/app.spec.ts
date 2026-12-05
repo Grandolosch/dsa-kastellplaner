@@ -231,3 +231,22 @@ test('Kosten: Phase und Status von Palisade und Grunderwerb direkt ändern', asy
   await page.getByTestId('undo').click();
   await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
 });
+
+test('Bezahlte Positionen grün markieren; bezahlt/offen gesamt', async ({ page }) => {
+  await fresh(page);
+  await page.getByTestId('paid-b-building-01').check();
+  await expect(page.getByTestId('row-building-01')).toHaveClass(/\bpaid\b/);
+  await page.keyboard.press('Escape'); // Übersicht rechts
+  await page.locator('.map-svg').click({ position: { x: 5, y: 5 } });
+  await expect(page.getByTestId('overview-paid')).toHaveText('2.730,00 D');
+  await expect(page.getByTestId('overview-open')).toHaveText('32.102,00 D');
+  await page.getByTestId('tab-kosten').click();
+  await expect(page.getByTestId('paid-total')).toHaveText('2.730,00 D');
+  await expect(page.getByTestId('open-total')).toHaveText('32.102,00 D');
+  // Teilzahlung auf die Palisade
+  await page.getByTestId('paid-amount-enclosure').fill('100');
+  await expect(page.getByTestId('paid-total')).toHaveText('2.830,00 D');
+  await expect(page.getByTestId('paid-enclosure')).not.toBeChecked();
+  // Baukosten bleiben unverändert
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
+});

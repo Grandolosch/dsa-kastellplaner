@@ -432,6 +432,11 @@ export interface Project {
   zones: Zone[];
   parcels: Parcel[];
   phases: Phase[];
+  /**
+   * Bezahlte Beträge je Kostenposition (Schlüssel = ID der Kostenposition, z. B. „b-building-01“,
+   * „enclosure“, „land“), in Dukaten. Buchhaltung, nicht Teil der Baukosten.
+   */
+  payments?: Record<string, number>;
   rules: RulePrices;
   variants: RuleVariants;
   settings: Settings;

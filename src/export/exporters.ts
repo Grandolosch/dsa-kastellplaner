@@ -1,5 +1,5 @@
 import type { Project } from '../domain/types';
-import { buildingCost, costLines, summarize, sToD, landSummary } from '../rules/costs';
+import { buildingCost, costLines, linePaidD, paymentState, summarize, sToD, landSummary } from '../rules/costs';
 import { footprintRect, gateCenter, gatehouseRect, gateInterval, niceLength } from '../geometry/geometry';
 import { RULE_META, getRuleValue, SOURCE_RULES, VARIANT_INFO } from '../rules/source';
 import { populationSummary } from '../population/population';
@@ -183,6 +183,9 @@ export async function buildXlsx(p: Project): Promise<ArrayBuffer> {
     ['Budget inkl. Reserve', s.budgetD],
     ['davon bestehend', s.existingD],
     ['davon geplant', s.plannedD],
+    ['bereits bezahlt', s.paidD],
+    ['noch zu zahlen (ohne Reserve)', s.openD],
+    ['noch zu zahlen inkl. Reserve', s.openBudgetD],
   ];
   for (const [k, v] of rows) {
     const r = sum.addRow([k, v]);
@@ -237,12 +240,14 @@ export async function buildXlsx(p: Project): Promise<ArrayBuffer> {
   ks.columns = [
     { header: 'Gruppe', width: 14 }, { header: 'Kategorie', width: 16 }, { header: 'Position', width: 44 }, { header: 'Phase', width: 12 },
     { header: 'Status', width: 10 }, { header: 'Menge', width: 10 }, { header: 'Einheit', width: 12 }, { header: 'Preis (S/Einheit)', width: 14 },
-    { header: 'Betrag (D)', width: 14 }, { header: 'Quelle', width: 14 },
+    { header: 'Betrag (D)', width: 14 }, { header: 'Quelle', width: 14 }, { header: 'bezahlt (D)', width: 12 }, { header: 'offen (D)', width: 12 },
   ];
   ks.getRow(1).font = bold;
   for (const l of lines) {
-    const r = ks.addRow([l.group, l.category, l.label, l.phase, l.status, l.quantity, l.unit, l.unitPriceS, sToD(l.amountS, p.rules), l.source]);
-    r.getCell(9).numFmt = '#,##0.00';
+    const paid = linePaidD(p, l);
+    const r = ks.addRow([l.group, l.category, l.label, l.phase, l.status, l.quantity, l.unit, l.unitPriceS, sToD(l.amountS, p.rules), l.source, paid, sToD(l.amountS, p.rules) - paid]);
+    for (const c of [9, 11, 12]) r.getCell(c).numFmt = '#,##0.00';
+    if (paid > 0) r.getCell(11).font = { color: { argb: 'FF2F7D32' }, bold: paymentState(p, l) === 'bezahlt' };
   }
 
   const zs = wb.addWorksheet('Vermietung und Erträge');

@@ -130,6 +130,11 @@ export function Header() {
       <div className="budget" title="Gesamtkosten und Budget inkl. Reserve">
         <span>Gesamt <strong data-testid="header-total">{formatD(derived.summary.totalD)}</strong></span>
         <span>Budget <strong data-testid="header-budget">{formatD(derived.summary.budgetD)}</strong></span>
+        {derived.summary.paidD > 0 && (
+          <span className="hdr-paid" title="Bereits bezahlt / noch zu zahlen (ohne Reserve)">
+            ✔ <strong data-testid="header-paid">{formatD(derived.summary.paidD)}</strong> · offen <strong data-testid="header-open">{formatD(derived.summary.openD)}</strong>
+          </span>
+        )}
       </div>
     </header>
   );

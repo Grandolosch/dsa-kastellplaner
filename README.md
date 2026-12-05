@@ -169,6 +169,11 @@ Weitere Umsetzungsentscheidungen:
 - **Zum Objekt springen (⌖):** in Gebäudeliste, Kostenpositionen, Vermietung und Prüfprotokoll (auch Klick auf die
   Meldung) sowie per Doppelklick im Gebäudekatalog: Der Plan zentriert und zoomt auf das Objekt, wählt es aus und
   hebt es kurz hervor.
+- **Zahlungen:** Jede Kostenposition (Gebäudeliste und Kostenreiter, Spalte „bezahlt“) lässt sich als bezahlt
+  abhaken; bezahlte Zeilen sind grün, teilweise bezahlte hellgrün (Teilbetrag im Kostenreiter eintragbar). Links im
+  Kostenreiter, in der Projektübersicht und – auf breiten Bildschirmen – in der Kopfzeile stehen „bereits bezahlt“
+  und „noch zu zahlen“ (ohne und mit Reserve), dazu je Bauphase. Zahlungen ohne Zuordnung (z. B. Anzahlungen)
+  bleiben im Reiter Bauphasen als „weitere Zahlungen“ möglich. Zahlungen ändern nie die Baukosten.
 - **Sortierbare Tabellen:** Gebäudeliste, Kostenpositionen (in der Phasenansicht innerhalb jeder Phase),
   Phasenübersicht, Vermietung, Regelpreise und Projekte lassen sich per Klick auf die Spaltenüberschrift auf-
   und absteigend sortieren; ein dritter Klick stellt die ursprüngliche Reihenfolge her. Bearbeitbare Werte
@@ -188,12 +193,12 @@ Weitere Umsetzungsentscheidungen:
 
 ## Tests
 
-- `npm test` – 76 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
+- `npm test` – 77 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
   Resize, Drehung, Kopie, Regelvarianten, Wehrmauer, keine Umfriedung, Grundstück Dorf/Wildnis/Reserven, Keller,
   Hypokaustum, Tragregeln, Familienhaus/Anbau, Bevölkerungsszenario, Kollisionen/Grenzen, NaN/negative Werte,
   Torüberschneidungen), Kosten je Bauphase, Zonenerträge, direkter Bodenpreis, Migration v1/v2→v3, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter
   Einträge, Undo/Redo, CSV/SVG/XLSX-Export.
-- `npm run test:e2e` – 15 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
+- `npm run test:e2e` – 16 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
   Aktualisierung von Karte/Preis/Summen und Undo/Redo, Drag mit Fangraster, Zoom ändert keine Daten, Vorlage
   platzieren + Autosave nach Neuladen, ungültiger Import, JSON-Export/Re-Import, Umfriedung umschalten,
   Zonenertrag + Kosten nach Bauphase + neue Bauphase, Bodenpreis direkt eingeben, Pacht aus Bodenpreis,

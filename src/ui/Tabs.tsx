@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStore, isSelected } from '../state/store';
-import { buildingCost, sToD, type CostGroup } from '../rules/costs';
+import { buildingCost, linePaidD, paymentState, sToD, type CostGroup } from '../rules/costs';
+import { PaidCell, paidClass } from './PaidCell';
 import { formatArea, formatD, formatNum } from './format';
 import { CATEGORY_LABELS, categoryLabel } from './colors';
 import { PopulationTab } from './PopulationTab';
@@ -77,7 +78,11 @@ function BuildingTable() {
     }, `tbl:${id}:${field}`);
   const categories = Array.from(new Set([...Object.keys(CATEGORY_LABELS), ...p.buildings.map((x) => x.category), ...p.templates.map((x) => x.category)]));
   const d = (s: number) => formatNum(Math.round(sToD(s, p.rules) * 100) / 100);
-  const rows = p.buildings.map((b) => ({ b, c: buildingCost(b, p.rules, p.variants), rentD: buildingAnnualRentD(b, p) }));
+  const lineOf = new Map(derived.lines.map((l) => [l.id, l]));
+  const rows = p.buildings.map((b) => {
+    const line = lineOf.get(`b-${b.id}`);
+    return { b, c: buildingCost(b, p.rules, p.variants), rentD: buildingAnnualRentD(b, p), line, pay: line ? paymentState(p, line) : ('offen' as const) };
+  });
   type Row = (typeof rows)[number];
   const { sort, th } = useSort<Row>({
     name: (r) => r.b.name,
@@ -99,6 +104,7 @@ function BuildingTable() {
     extra: (r) => r.c.extrasS,
     rent: (r) => r.rentD || null,
     total: (r) => r.c.totalD,
+    paid: (r) => ['offen', 'teilweise', 'bezahlt'].indexOf(r.pay),
   }, null, (r) => r.b.id);
   const sumArea = rows.filter((r) => r.b.status !== 'abgewählt').reduce((a, r) => a + r.c.totalArea, 0);
   return (
@@ -132,13 +138,14 @@ function BuildingTable() {
             {th('extra', 'Sonst.', 'num')}
             {th('rent', 'Miete/Jahr', 'num', 'Mietertrag pro Jahr (Planungsannahme)')}
             {th('total', 'Summe (D)', 'num')}
+            {th('paid', 'bezahlt', undefined, 'Als bezahlt markieren (grün)')}
           </tr>
         </thead>
         <tbody>
-          {sort(rows).map(({ b, c, rentD }) => (
+          {sort(rows).map(({ b, c, rentD, line, pay }) => (
             <tr
               key={b.id}
-              className={`${isSelected(selection, 'building', b.id) ? 'selected' : ''} ${b.status}`}
+              className={`${isSelected(selection, 'building', b.id) ? 'selected' : ''} ${b.status} ${paidClass(pay)}`}
               onClick={() => select({ kind: 'building', id: b.id })}
               tabIndex={0}
               onKeyDown={(e) => e.key === 'Enter' && select({ kind: 'building', id: b.id })}
@@ -190,6 +197,7 @@ function BuildingTable() {
               <td className="num">{d(c.extrasS)}</td>
               <td className="num">{rentD > 0 ? formatD(rentD) : ''}</td>
               <td className="num strong" data-testid={`row-cost-${b.id}`}>{formatD(c.totalD)}</td>
+              <td>{line ? <PaidCell line={line} /> : null}</td>
             </tr>
           ))}
         </tbody>
@@ -200,6 +208,10 @@ function BuildingTable() {
             <td colSpan={9} />
             <td className="num">{derived.income.buildingsD > 0 ? formatD(derived.income.buildingsD) : ''}</td>
             <td className="num strong" data-testid="table-buildings-total">{formatD(derived.summary.buildingsD)}</td>
+            <td className="small paid-text">{(() => {
+              const paid = rows.reduce((a, r) => a + (r.line ? linePaidD(p, r.line) : 0), 0);
+              return paid > 0 ? `${formatD(paid)} bezahlt` : '';
+            })()}</td>
           </tr>
         </tfoot>
       </table>
@@ -224,6 +236,7 @@ function CostsTab() {
     unit: (l) => l.unit,
     price: (l) => l.unitPriceS,
     amount: (l) => l.amountS,
+    paid: (l) => ['offen', 'teilweise', 'bezahlt'].indexOf(paymentState(p, l)),
     source: (l) => l.source,
   });
   type Ph = (typeof s.byPhase)[number];
@@ -236,7 +249,7 @@ function CostsTab() {
     r: (x) => x.withReserveD,
     c: (x) => x.cumulativeD,
     paid: (x) => x.paidD,
-    open: (x) => Math.max(0, x.totalD - x.paidD),
+    open: (x) => x.openD,
   });
   const [edit, setEdit] = useState(true);
   const setLine = (l: Line, field: 'phase' | 'status', v: string) =>
@@ -248,7 +261,7 @@ function CostsTab() {
   const lineRow = (l: Line) => (
     <tr
       key={l.id}
-      className={l.refId && isSelected(selection, kindOfId(p, l.refId) ?? 'building', l.refId) ? 'selected' : ''}
+      className={`${paidClass(paymentState(p, l))} ${l.refId && isSelected(selection, kindOfId(p, l.refId) ?? 'building', l.refId) ? 'selected' : ''}`}
       onClick={() => {
         const k = l.refId ? kindOfId(p, l.refId) : l.id === 'enclosure' || l.group === 'Grundstück' ? 'site' : null;
         if (k) select({ kind: k, id: l.refId ?? 'site' });
@@ -268,6 +281,7 @@ function CostsTab() {
       <td>{l.unit}</td>
       <td className="num">{formatNum(l.unitPriceS)}</td>
       <td className="num">{formatD(sToD(l.amountS, p.rules))}</td>
+      <td><PaidCell line={l} showAmount={edit} /></td>
       <td className="muted">{l.source}</td>
     </tr>
   );
@@ -286,6 +300,19 @@ function CostsTab() {
             <tr><td>davon geplant</td><td>{formatD(s.plannedD)}</td></tr>
           </tbody>
         </table>
+        <h4>Zahlungen</h4>
+        <table className="mini pay-summary" data-testid="pay-summary">
+          <tbody>
+            <tr className="paid"><td>✔ bereits bezahlt</td><td data-testid="paid-total">{formatD(s.paidD)}</td></tr>
+            {s.extraPaidD > 0 && <tr className="muted small"><td>davon weitere Zahlungen (Bauphasen)</td><td>{formatD(s.extraPaidD)}</td></tr>}
+            <tr className="sum open"><td>noch zu zahlen</td><td data-testid="open-total">{formatD(s.openD)}</td></tr>
+            <tr className="open"><td>noch zu zahlen inkl. Reserve</td><td>{formatD(s.openBudgetD)}</td></tr>
+          </tbody>
+        </table>
+        <div className="pay-bar" title={`${formatNum(Math.round((s.paidD / (s.totalD || 1)) * 1000) / 10)} % bezahlt`}>
+          <div style={{ width: `${Math.min(100, (s.paidD / (s.totalD || 1)) * 100)}%` }} />
+        </div>
+        <p className="muted small">Positionen rechts in der Spalte „bezahlt“ abhaken (grün markiert); Teilbeträge über das Betragsfeld.</p>
         <h4>Erträge aus Zonen und Vermietung (Planungsannahme)</h4>
         {inc.items.length === 0 ? (
           <p className="muted small">Noch keine Erträge erfasst. Zone oder Gebäude anklicken und unter „Ertragswert“ bzw. „Vermietung“ einen Betrag eintragen.</p>
@@ -353,8 +380,8 @@ function CostsTab() {
                   <td className="num"><strong>{formatD(ph.totalD)}</strong></td>
                   <td className="num">{formatD(ph.withReserveD)}</td>
                   <td className="num">{formatD(ph.cumulativeD)}</td>
-                  <td className="num">{formatD(ph.paidD)}</td>
-                  <td className="num">{formatD(Math.max(0, ph.totalD - ph.paidD))}</td>
+                  <td className="num paid-text">{formatD(ph.paidD)}</td>
+                  <td className="num">{formatD(ph.openD)}</td>
                 </tr>
               ))}
               <tr className="sum">
@@ -365,8 +392,8 @@ function CostsTab() {
                 <td className="num"><strong>{formatD(s.totalD)}</strong></td>
                 <td className="num">{formatD(s.budgetD)}</td>
                 <td />
-                <td className="num">{formatD(s.byPhase.reduce((a, x) => a + x.paidD, 0))}</td>
-                <td />
+                <td className="num paid-text">{formatD(s.paidD)}</td>
+                <td className="num">{formatD(s.openD)}</td>
               </tr>
             </tbody>
           </table>
@@ -382,6 +409,7 @@ function CostsTab() {
               {lineSort.th('unit', 'Einheit')}
               {lineSort.th('price', 'Preis (S/Einheit)', 'num')}
               {lineSort.th('amount', 'Betrag', 'num')}
+              {lineSort.th('paid', 'bezahlt')}
               {lineSort.th('source', 'Quelle')}
             </tr>
           </thead>
@@ -396,9 +424,9 @@ function CostsTab() {
                   // innerhalb jeder Bauphase sortieren; ohne Sortierung nach Kostengruppe
                   const ordered = lineSort.state ? lineSort.sort(ls) : groups.flatMap((g) => ls.filter((l) => l.group === g));
                   return [
-                    <tr key={`h-${ph.phase}`} className="phase-head"><td colSpan={9}><strong>Bauphase: {ph.phase}</strong></td></tr>,
+                    <tr key={`h-${ph.phase}`} className="phase-head"><td colSpan={10}><strong>Bauphase: {ph.phase}</strong></td></tr>,
                     ...ordered.map(lineRow),
-                    <tr key={`s-${ph.phase}`} className="sum"><td colSpan={7}>Zwischensumme {ph.phase}</td><td className="num">{formatD(ph.totalD)}</td><td /></tr>,
+                    <tr key={`s-${ph.phase}`} className="sum"><td colSpan={7}>Zwischensumme {ph.phase}</td><td className="num">{formatD(ph.totalD)}</td><td className="num small paid-text" colSpan={2}>{ph.paidLinesD > 0 ? `bezahlt ${formatD(ph.paidLinesD)} · offen ${formatD(ph.totalD - ph.paidLinesD)}` : ''}</td></tr>,
                   ];
                 })}
           </tbody>
@@ -423,7 +451,7 @@ function PhasesTab() {
     <div className="phases">
       <table className="grid">
         <thead>
-          <tr><th>Phase</th><th className="num">Kosten</th><th className="num">davon bestehend</th><th className="num">davon geplant</th><th className="num">kumuliert</th><th className="num">bereits bezahlt (D)</th><th /></tr>
+          <tr><th>Phase</th><th className="num">Kosten</th><th className="num">davon bestehend</th><th className="num">davon geplant</th><th className="num">kumuliert</th><th className="num" title="als bezahlt markierte Positionen dieser Phase">bezahlte Positionen</th><th className="num" title="Zahlungen, die keiner einzelnen Position zugeordnet sind (z. B. Anzahlungen)">weitere Zahlungen (D)</th><th className="num">noch offen</th><th /></tr>
         </thead>
         <tbody>
           {derived.summary.byPhase.map((ph) => {
@@ -454,9 +482,11 @@ function PhasesTab() {
                 <td className="num">{formatD(ph.existingD)}</td>
                 <td className="num">{formatD(ph.plannedD)}</td>
                 <td className="num">{formatD(ph.cumulativeD)}</td>
+                <td className="num paid-text">{formatD(ph.paidLinesD)}</td>
                 <td className="num">
-                  {phase && <NumberField label="" min={0} value={phase.paidD} onChange={(v) => update((d) => { const x = d.phases.find((y) => y.id === phase.id); if (x) x.paidD = v; }, `paid:${phase.id}`)} title="Buchhaltung: bereits gezahlte Beträge (nicht Teil der Baukosten)" />}
+                  {phase && <NumberField label="" min={0} value={phase.paidD} onChange={(v) => update((d) => { const x = d.phases.find((y) => y.id === phase.id); if (x) x.paidD = v; }, `paid:${phase.id}`)} title="Zahlungen ohne Zuordnung zu einer Position, z. B. Anzahlungen (nicht Teil der Baukosten)" />}
                 </td>
+                <td className="num">{formatD(ph.openD)}</td>
                 <td className="nowrap">
                   {phase && (
                     <>

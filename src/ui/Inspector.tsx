@@ -63,6 +63,9 @@ function Overview() {
           <tr className="sum"><td>Gesamt</td><td data-testid="overview-total">{formatD(s.totalD)}</td></tr>
           <tr><td>Reserve ({formatNum(p.reserveFraction * 100)} %)</td><td>{formatD(s.reserveD)}</td></tr>
           <tr className="sum"><td>Budget</td><td>{formatD(s.budgetD)}</td></tr>
+          <tr className="pay-row paid"><td>✔ bereits bezahlt</td><td data-testid="overview-paid">{formatD(s.paidD)}</td></tr>
+          <tr className="pay-row open"><td>noch zu zahlen</td><td data-testid="overview-open">{formatD(s.openD)}</td></tr>
+          <tr className="pay-row open"><td>noch zu zahlen inkl. Reserve</td><td>{formatD(s.openBudgetD)}</td></tr>
           {derived.income.annualD > 0 && (
             <>
               <tr><td>Erträge (Zonen und Vermietung) pro Jahr</td><td>{formatD(derived.income.annualD)}</td></tr>
