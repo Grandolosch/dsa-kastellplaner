@@ -4,7 +4,7 @@ import { buildingAnnualRentD, zoneAnnualIncomeD, zoneLandValueD } from '../rules
 import { rectArea } from '../geometry/geometry';
 import { formatD, formatNum } from './format';
 import { useSort } from './sortable';
-import { DEFAULT_LEASE_RATE } from '../domain/types';
+import { DEFAULT_LEASE_RATE, DEFAULT_RENT_RATE } from '../domain/types';
 
 interface RentRow {
   kind: 'building' | 'zone';
@@ -38,7 +38,12 @@ export function RentalTab() {
       id: b.id,
       name: b.name,
       tenant: r.note,
-      basis: r.mode === 'pauschal' ? `${formatD(r.amountD)} ${period(r.period)}` : `${formatD(r.amountD)} je RS ${period(r.period)}`,
+      basis:
+        r.mode === 'pauschal'
+          ? `${formatD(r.amountD)} ${period(r.period)}`
+          : r.mode === 'prozentBaupreis'
+            ? `${formatNum(Math.round((r.rate ?? DEFAULT_RENT_RATE) * 1000) / 10)} % vom Baupreis pro Jahr`
+            : `${formatD(r.amountD)} je RS ${period(r.period)}`,
       area: c.totalArea,
       monthD: yearD / 12,
       yearD,

@@ -1,5 +1,6 @@
 import { useStore } from '../state/store';
 import type { Building, Rotation } from '../domain/types';
+import { DEFAULT_RENT_RATE } from '../domain/types';
 import { BUILDING_STATUSES, GROUNDS, MATERIALS, ORIEL_TYPES, WINDOW_TYPES } from '../domain/types';
 import { buildingCost, floorArea, sToD } from '../rules/costs';
 import { addAnnex, applyTemplateToInstances, deleteBuildings, deleteTemplate, duplicateBuilding, duplicateTemplate, rotateBuilding, saveAsTemplate } from '../state/operations';
@@ -244,12 +245,42 @@ export function BuildingEditor({ b, kind = 'building' }: { b: Building; kind?: '
         {b.rental && b.rental.mode !== 'keine' && (
           <>
             <div className="grid2">
-              <SelectField label="Berechnung" value={b.rental.mode} options={[{ value: 'pauschal', label: 'Pauschalbetrag' }, { value: 'proRechtschritt', label: 'je Rechtschritt Nutzfläche' }]} onChange={(v) => set((x) => void (x.rental!.mode = v), 'rm')} />
-              <SelectField label="Zeitraum" value={b.rental.period} options={[{ value: 'jahr', label: 'pro Jahr' }, { value: 'monat', label: 'pro Monat' }]} onChange={(v) => set((x) => void (x.rental!.period = v), 'rp')} />
-              <NumberField label={b.rental.mode === 'pauschal' ? 'Miete' : 'Miete je Rechtschritt'} unit="D" min={0} value={b.rental.amountD} onChange={(v) => set((x) => void (x.rental!.amountD = v), 'ra')} testId="b-rental-amount" />
+              <SelectField
+                label="Berechnung"
+                value={b.rental.mode}
+                options={[
+                  { value: 'pauschal', label: 'Pauschalbetrag' },
+                  { value: 'prozentBaupreis', label: '% vom Baupreis pro Jahr' },
+                  ...(b.rental.mode === 'proRechtschritt' ? [{ value: 'proRechtschritt' as const, label: 'je Rechtschritt Nutzfläche (alt)' }] : []),
+                ]}
+                onChange={(v) =>
+                  set((x) => {
+                    x.rental!.mode = v;
+                    if (v === 'prozentBaupreis' && x.rental!.rate === undefined) x.rental!.rate = DEFAULT_RENT_RATE;
+                  }, 'rm')
+                }
+                testId="b-rental-mode"
+              />
+              {b.rental.mode === 'prozentBaupreis' ? (
+                <NumberField
+                  label="Mietsatz pro Jahr"
+                  percent
+                  min={0}
+                  value={b.rental.rate ?? DEFAULT_RENT_RATE}
+                  onChange={(v) => set((x) => void (x.rental!.rate = v), 'rr')}
+                  title={`Anteil der Baukosten (${formatD(c.totalD)}), der jährlich als Miete eingenommen wird`}
+                  testId="b-rental-rate"
+                />
+              ) : (
+                <>
+                  <SelectField label="Zeitraum" value={b.rental.period} options={[{ value: 'jahr', label: 'pro Jahr' }, { value: 'monat', label: 'pro Monat' }]} onChange={(v) => set((x) => void (x.rental!.period = v), 'rp')} />
+                  <NumberField label={b.rental.mode === 'pauschal' ? 'Miete' : 'Miete je Rechtschritt'} unit="D" min={0} value={b.rental.amountD} onChange={(v) => set((x) => void (x.rental!.amountD = v), 'ra')} testId="b-rental-amount" />
+                </>
+              )}
               <TextField label="Mieter / Nutzung" value={b.rental.note} onChange={(v) => set((x) => void (x.rental!.note = v), 'rn')} />
             </div>
             <div className="kv">
+              {b.rental.mode === 'prozentBaupreis' && (<><span>Baupreis (Grundlage)</span><span>{formatD(c.totalD)}</span></>)}
               <span>Miete pro Jahr</span><span data-testid="b-rental-year">{formatD(rentD)}</span>
               <span>Miete pro Monat</span><span>{formatD(rentD / 12)}</span>
               {rentD > 0 && c.totalD > 0 && (<><span>Baukosten gedeckt nach</span><span>{formatNum(Math.round((c.totalD / rentD) * 10) / 10)} Jahren</span></>)}

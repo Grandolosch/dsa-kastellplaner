@@ -21,6 +21,9 @@ describe('Vermietung von Gebäuden', () => {
     expect(inc.buildingsD).toBe(60);
     expect(inc.annualD).toBe(60);
     expect(s.totalD).toBeCloseTo(EXPECTED.totalD, 6); // Baukosten unverändert
+    const pct = produce(m, (d) => void (d.buildings[0].rental = { mode: 'prozentBaupreis', rate: 0.08, amountD: 0, period: 'monat', note: '' }));
+    const cost = buildingCost(pct.buildings[0], pct.rules, pct.variants).totalD;
+    expect(buildingAnnualRentD(pct.buildings[0], pct)).toBeCloseTo(cost * 0.08, 6); // immer pro Jahr
     const off = produce(m, (d) => void (d.buildings[0].status = 'abgewählt'));
     expect(buildingAnnualRentD(off.buildings[0], off)).toBe(0);
   });

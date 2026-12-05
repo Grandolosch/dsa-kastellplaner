@@ -155,8 +155,8 @@ Weitere Umsetzungsentscheidungen:
   platzierte Gebäude ist eine eigene Kopie. „Auf n platzierte übertragen“ überträgt spätere Änderungen am Typ
   auf alle daraus platzierten Gebäude (Name, Lage, Status, Bauphase, Haushalt und Notiz bleiben). Jedes Gebäude
   lässt sich mit „Als Gebäudetyp“ zum Typ machen.
-- **Vermietung von Gebäuden (Planungsannahme):** Im Gebäudeeditor „Zur Vermietung markiert“ mit Miete pauschal
-  oder je Rechtschritt Nutzfläche, pro Jahr/Monat, Mieter. Im Plan mit „M“ markiert, in der Gebäudeliste als
+- **Vermietung von Gebäuden (Planungsannahme):** Im Gebäudeeditor „Zur Vermietung markiert“ mit Miete als
+  Pauschalbetrag (pro Jahr/Monat) oder als **Prozentsatz vom Baupreis pro Jahr** (Vorschlag 5 %, frei änderbar), Mieter. Im Plan mit „M“ markiert, in der Gebäudeliste als
   Spalte „Miete/Jahr“. Der Reiter **Vermietung** listet alle vermieteten Gebäude und Zonen (sortierbar) mit
   Monats-/Jahresertrag, Baukosten bzw. Bodenwert und Amortisation; dort lassen sich weitere Gebäude markieren.
   Abgewählte Gebäude zählen nicht.

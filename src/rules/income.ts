@@ -1,4 +1,4 @@
-import { DEFAULT_LEASE_RATE, type Building, type Project, type Zone } from '../domain/types';
+import { DEFAULT_LEASE_RATE, DEFAULT_RENT_RATE, type Building, type Project, type Zone } from '../domain/types';
 import { buildingCost, isActive, num } from './costs';
 import { rectArea } from '../geometry/geometry';
 
@@ -25,6 +25,8 @@ export function zoneAnnualIncomeD(z: Zone): number {
 export function buildingAnnualRentD(b: Building, p: Pick<Project, 'rules' | 'variants'>): number {
   const r = b.rental;
   if (!r || r.mode === 'keine' || !isActive(b.status)) return 0;
+  // Prozentsatz vom Baupreis gilt immer pro Jahr
+  if (r.mode === 'prozentBaupreis') return num(r.rate ?? DEFAULT_RENT_RATE) * buildingCost(b, p.rules, p.variants).totalD;
   const base = r.mode === 'pauschal' ? num(r.amountD) : num(r.amountD) * buildingCost(b, p.rules, p.variants).totalArea;
   return r.period === 'monat' ? base * 12 : base;
 }

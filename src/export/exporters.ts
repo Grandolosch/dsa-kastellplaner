@@ -5,7 +5,7 @@ import { RULE_META, getRuleValue, SOURCE_RULES, VARIANT_INFO } from '../rules/so
 import { populationSummary } from '../population/population';
 import { projectIssues } from '../rules/checks';
 import { buildingAnnualRentD, incomeSummary, zoneAnnualIncomeD, zoneLandValueD } from '../rules/income';
-import { DEFAULT_LEASE_RATE } from '../domain/types';
+import { DEFAULT_LEASE_RATE, DEFAULT_RENT_RATE } from '../domain/types';
 
 const formatPct = (x: number) => `${Math.round(x * 1000) / 10} %`;
 
@@ -269,8 +269,9 @@ export async function buildXlsx(p: Project): Promise<ArrayBuffer> {
     if (!b.rental || b.rental.mode === 'keine') continue;
     const area = buildingCost(b, p.rules, p.variants).totalArea;
     const r = zs.addRow([
-      b.id, b.name, `Gebäude (${b.status})`, area, '', b.rental.mode === 'pauschal' ? 'Miete pauschal' : 'Miete je RS Nutzfläche',
-      b.rental.amountD, b.rental.period === 'monat' ? 'Monat' : 'Jahr', buildingAnnualRentD(b, p), b.rental.note,
+      b.id, b.name, `Gebäude (${b.status})`, area, '', b.rental.mode === 'pauschal' ? 'Miete pauschal' : b.rental.mode === 'prozentBaupreis' ? `Miete ${formatPct(b.rental.rate ?? DEFAULT_RENT_RATE)} vom Baupreis` : 'Miete je RS Nutzfläche',
+      b.rental.mode === 'prozentBaupreis' ? buildingCost(b, p.rules, p.variants).totalD : b.rental.amountD,
+      b.rental.mode === 'prozentBaupreis' ? 'Baupreis, pro Jahr' : b.rental.period === 'monat' ? 'Monat' : 'Jahr', buildingAnnualRentD(b, p), b.rental.note,
     ]);
     r.getCell(7).numFmt = '#,##0.00';
     r.getCell(9).numFmt = '#,##0.00';

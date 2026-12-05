@@ -39,8 +39,9 @@ const buildingBase = {
   note: z.string(),
   rental: z
     .object({
-      mode: z.enum(['keine', 'pauschal', 'proRechtschritt']),
+      mode: z.enum(['keine', 'pauschal', 'prozentBaupreis', 'proRechtschritt']),
       amountD: nn,
+      rate: z.number().min(0).max(10).optional(),
       period: z.enum(['jahr', 'monat']),
       note: z.string(),
     })

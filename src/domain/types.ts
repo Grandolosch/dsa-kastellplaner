@@ -134,10 +134,15 @@ export interface Building {
   rental?: BuildingRental;
 }
 
-/** Mietertrag eines Gebäudes; „proRechtschritt“ bezieht sich auf die Nutzfläche aller Geschosse */
+/**
+ * Mietertrag eines Gebäudes: Pauschalbetrag (pro Jahr/Monat) oder jährlicher Prozentsatz vom Baupreis.
+ * „proRechtschritt“ (je Rechtschritt Nutzfläche) wird nur noch für ältere Projekte berechnet.
+ */
 export interface BuildingRental {
-  mode: 'keine' | 'pauschal' | 'proRechtschritt';
+  mode: 'keine' | 'pauschal' | 'prozentBaupreis' | 'proRechtschritt';
   amountD: number;
+  /** Nur „prozentBaupreis“: jährliche Miete als Anteil der Baukosten des Gebäudes (0,05 = 5 %) */
+  rate?: number;
   period: 'jahr' | 'monat';
   /** Mieter / Nutzung */
   note: string;
@@ -259,6 +264,9 @@ export interface ZoneIncome {
 
 /** Vorschlag für den Pachtsatz (Planungsannahme, keine DSA-Regel) */
 export const DEFAULT_LEASE_RATE = 0.05;
+
+/** Vorschlag für die Jahresmiete in % vom Baupreis (Planungsannahme, keine DSA-Regel) */
+export const DEFAULT_RENT_RATE = 0.05;
 
 export interface Zone extends Rect {
   id: string;

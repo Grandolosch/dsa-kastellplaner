@@ -183,8 +183,11 @@ test('Eigenen Gebäudetyp anlegen, platzieren und vermieten; Reiter Vermietung',
   await page.getByTestId('tab-vermietung').click();
   await expect(page.getByTestId('rental-table')).toContainText('Taverne');
   await expect(page.getByTestId('rental-total')).toHaveText('40,00 D');
-  // weiteres Gebäude über den Reiter markieren
+  // weiteres Gebäude über den Reiter markieren, Miete als % vom Baupreis (Lagerhaus 1: 600 D)
   await page.getByTestId('rental-add').selectOption({ label: 'Lagerhaus 1' });
-  await page.getByTestId('b-rental-amount').fill('10');
-  await expect(page.getByTestId('rental-total')).toHaveText('50,00 D');
+  await page.getByTestId('b-rental-mode').selectOption('prozentBaupreis');
+  await expect(page.getByTestId('b-rental-year')).toHaveText('30,00 D'); // Vorschlag 5 %
+  await page.getByTestId('b-rental-rate').fill('10');
+  await expect(page.getByTestId('b-rental-year')).toHaveText('60,00 D');
+  await expect(page.getByTestId('rental-total')).toHaveText('100,00 D');
 });
