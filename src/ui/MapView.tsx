@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { useStore, isSelected, type SelectionItem, type SelectionKind } from '../state/store';
-import type { Building, Point, Project, Rect } from '../domain/types';
+import type { Building, Point, Project, Rect, Zone } from '../domain/types';
 import {
   footprintRect,
   gateCenter,
@@ -25,6 +25,7 @@ import {
 import { formatNum } from './format';
 import { categoryColor } from './colors';
 import { zoneAnnualIncomeD } from '../rules/income';
+import { createCanvasMeasure, intersects, layoutLabels, type Box, type LabelRequest, type PlacedLabel } from './labels';
 
 interface Camera {
   /** Weltkoordinate der linken oberen Bildschirmecke */
@@ -269,6 +270,8 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
   const singleSel = selection.length === 1 ? selection[0] : null;
   const selRect = singleSel && RECT_KINDS.includes(singleSel.kind) ? getRect(p, singleSel.kind, singleSel.id) : null;
 
+  const labels = useMapLabels(p, selection, px, fontSize, s.showLabels && s.showReserves, s.showLabels, cam.scale > 3);
+
   const grid = s.grid;
   const majorGrid = grid === 1 ? 10 : grid === 5 ? 50 : 100;
   const showMinor = grid * cam.scale >= 4;
@@ -319,13 +322,7 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
                 strokeDasharray={z.kind === 'reserve' && !z.purchased ? `${6 * px} ${4 * px}` : undefined}
                 strokeWidth={isSelected(selection, 'zone', z.id) ? 2.5 * px : px}
               />
-              {s.showLabels && (
-                <text x={z.x + 1} y={z.y + 1 + fontSize} fontSize={fontSize} className="zone-label">
-                  {z.name}
-                  {z.kind === 'reserve' ? (z.purchased ? ' – erworben' : ' – nicht erworben, nicht bebaut') : ''}
-                  {zoneAnnualIncomeD(z) > 0 ? ` · Ertrag ${formatNum(Math.round(zoneAnnualIncomeD(z) * 100) / 100)} D/Jahr` : ''}
-                </text>
-              )}
+              <title>{zoneTitle(z)}</title>
             </g>
           ))}
 
@@ -352,13 +349,7 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
                 strokeDasharray={z.kind === 'reserve' && !z.purchased ? `${6 * px} ${4 * px}` : undefined}
                 strokeWidth={isSelected(selection, 'zone', z.id) ? 2.5 * px : px}
               />
-              {s.showLabels && (
-                <text x={z.x + 1} y={z.y + 1 + fontSize} fontSize={fontSize} className="zone-label">
-                  {z.name}
-                  {z.kind === 'reserve' ? (z.purchased ? ' – erworben' : ' – nicht erworben, nicht bebaut') : ''}
-                  {zoneAnnualIncomeD(z) > 0 ? ` · Ertrag ${formatNum(Math.round(zoneAnnualIncomeD(z) * 100) / 100)} D/Jahr` : ''}
-                </text>
-              )}
+              <title>{zoneTitle(z)}</title>
             </g>
           ))}
 
@@ -375,11 +366,7 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
               strokeDasharray={`${3 * px} ${2 * px}`}
               strokeWidth={isSelected(selection, 'parcel', pa.id) ? 2.5 * px : px}
             />
-            {s.showLabels && pa.width / px > pa.name.length * 5.5 && (
-              <text x={pa.x + 0.5} y={pa.y + pa.depth - 0.5} fontSize={fontSize * 0.9} className="parcel-label">
-                {pa.name}
-              </text>
-            )}
+            <title>{pa.name}</title>
           </g>
         ))}
 
@@ -395,19 +382,7 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
               stroke={isSelected(selection, 'road', r.id) ? 'var(--sel)' : 'none'}
               strokeWidth={2.5 * px}
             />
-            {s.showLabels && r.width * cam.scale > 30 && r.depth * cam.scale > 8 && (
-              <text
-                x={r.x + r.width / 2}
-                y={r.y + r.depth / 2}
-                fontSize={fontSize * 0.9}
-                className="road-label"
-                textAnchor="middle"
-                dominantBaseline="central"
-                transform={r.depth > r.width ? `rotate(-90 ${r.x + r.width / 2} ${r.y + r.depth / 2})` : undefined}
-              >
-                {r.name}
-              </text>
-            )}
+            <title>{r.name}</title>
           </g>
         ))}
 
@@ -438,7 +413,6 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
             fontSize={fontSize}
             selected={isSelected(selection, 'building', b.id)}
             warn={issueIds.has(b.id)}
-            showLabel={s.showLabels}
             opacity={dim(b.phase)}
             onPointerDown={(e) => startObject(e, 'building', b.id)}
           />
@@ -508,14 +482,33 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
             <g key={w.id} opacity={dim(w.phase) * (w.status === 'abgewählt' ? 0.4 : 1)} onPointerDown={(e) => startObject(e, 'well', w.id)} className="obj">
               <circle cx={w.x} cy={w.y} r={1.2} fill="var(--well)" stroke={sel ? 'var(--sel)' : 'var(--line)'} strokeWidth={(sel ? 2.5 : 1) * px} />
               <circle cx={w.x} cy={w.y} r={0.5} fill="var(--well-inner)" pointerEvents="none" />
-              {s.showLabels && cam.scale > 3 && (
-                <text x={w.x + 1.6} y={w.y + fontSize * 0.35} fontSize={fontSize * 0.85} className="well-label">
-                  {w.kind === 'Zisterne' ? 'Zisterne' : 'Brunnen'}
-                </text>
-              )}
+              <title>{w.name}</title>
             </g>
           );
         })}
+
+        {/* Beschriftungen: eigene oberste Ebene, kollisionsfrei gesetzt (siehe labels.ts) */}
+        {s.showLabels && (
+          <g className="labels" pointerEvents="none" data-testid="map-labels">
+            {labels.map((l) => (
+              <text
+                key={l.id}
+                className={`map-label ${l.className}`}
+                data-label-for={l.id}
+                textAnchor={l.align}
+                strokeWidth={3 * px}
+                opacity={l.opacity}
+                transform={l.vertical ? `rotate(-90 ${l.cx} ${l.cy})` : undefined}
+              >
+                {l.lines.map((ln, i) => (
+                  <tspan key={i} x={l.align === 'start' ? l.startX : l.cx} y={l.cy + ln.dy + ln.fontSize * 0.35} fontSize={ln.fontSize} fontWeight={ln.bold ? 600 : 400}>
+                    {ln.text}
+                  </tspan>
+                ))}
+              </text>
+            ))}
+          </g>
+        )}
 
         {/* Bemaßung & Griffe der Auswahl */}
         {selRect && singleSel && (
@@ -636,7 +629,6 @@ function BuildingShape({
   fontSize,
   selected,
   warn,
-  showLabel,
   opacity,
   onPointerDown,
 }: {
@@ -645,7 +637,6 @@ function BuildingShape({
   fontSize: number;
   selected: boolean;
   warn: boolean;
-  showLabel: boolean;
   opacity: number;
   onPointerDown: (e: RPointerEvent) => void;
 }) {
@@ -661,9 +652,6 @@ function BuildingShape({
     w: { x: r.x, y: r.y + r.depth / 2 },
     e: { x: r.x + r.width, y: r.y + r.depth / 2 },
   }[doorSide];
-  const label = b.name;
-  const fits = r.width / px > label.length * 5.5 || r.depth / px > 60;
-  const vertical = r.depth > r.width * 1.4 && r.width / px < label.length * 5.5;
   return (
     <g
       opacity={opacity * (deselected ? 0.5 : 1)}
@@ -693,20 +681,6 @@ function BuildingShape({
         </text>
       )}
       <circle cx={door.x} cy={door.y} r={2.5 * px} fill="var(--line)" pointerEvents="none" />
-      {showLabel && (fits || vertical) && (
-        <text
-          x={r.x + r.width / 2}
-          y={r.y + r.depth / 2}
-          fontSize={fontSize}
-          textAnchor="middle"
-          dominantBaseline="central"
-          className="building-label"
-          pointerEvents="none"
-          transform={vertical ? `rotate(-90 ${r.x + r.width / 2} ${r.y + r.depth / 2})` : undefined}
-        >
-          {label}
-        </text>
-      )}
     </g>
   );
 }
@@ -714,7 +688,7 @@ function BuildingShape({
 function Dimensions({ r, px, fontSize }: { r: Rect; px: number; fontSize: number }) {
   const off = 14 * px;
   return (
-    <g className="dims" pointerEvents="none">
+    <g className="dims map-label-halo" pointerEvents="none" strokeWidth={3 * px}>
       <line x1={r.x} y1={r.y - off} x2={r.x + r.width} y2={r.y - off} strokeWidth={px} />
       <line x1={r.x} y1={r.y - off - 4 * px} x2={r.x} y2={r.y - off + 4 * px} strokeWidth={px} />
       <line x1={r.x + r.width} y1={r.y - off - 4 * px} x2={r.x + r.width} y2={r.y - off + 4 * px} strokeWidth={px} />
@@ -738,4 +712,119 @@ function Dimensions({ r, px, fontSize }: { r: Rect; px: number; fontSize: number
       </text>
     </g>
   );
+}
+
+function zoneTitle(z: Zone): string {
+  const inc = zoneAnnualIncomeD(z);
+  const parts = [z.name];
+  if (z.kind === 'reserve') parts.push(z.purchased ? 'Reserve, erworben' : 'Reserve, nicht erworben');
+  if (inc > 0) parts.push(`Ertrag ${formatNum(Math.round(inc * 100) / 100)} D/Jahr`);
+  return parts.join(' – ');
+}
+
+const toBox = (r: Rect): Box => ({ x: r.x, y: r.y, w: r.width, h: r.depth });
+
+let sharedMeasure: ReturnType<typeof createCanvasMeasure> | null = null;
+function measureFn() {
+  if (!sharedMeasure) {
+    const family = typeof document !== 'undefined' ? getComputedStyle(document.body).fontFamily || 'sans-serif' : 'sans-serif';
+    sharedMeasure = createCanvasMeasure(family);
+  }
+  return sharedMeasure;
+}
+
+/**
+ * Alle Planbeschriftungen berechnen. Jede Beschriftung bleibt in ihrer Form und meidet Objekte,
+ * die im Plan darüber gezeichnet werden (Zeichenreihenfolge = z), sowie bereits gesetzte Beschriftungen.
+ */
+function useMapLabels(
+  p: Project,
+  selection: SelectionItem[],
+  px: number,
+  fontSize: number,
+  showZones: boolean,
+  show: boolean,
+  showWells: boolean,
+): PlacedLabel[] {
+  const phase = p.settings.phaseFilter;
+  return useMemo(() => {
+    if (!show) return [];
+    // Formen in Zeichenreihenfolge (z wie im SVG oben)
+    type Shape = { id: string; z: number; box: Box };
+    const shapes: Shape[] = [];
+    if (showZones) {
+      p.zones.forEach((z, i) => shapes.push({ id: z.id, z: (z.kind === 'reserve' ? 0 : 1) + i * 1e-4, box: toBox(z) }));
+    }
+    p.parcels.forEach((pa, i) => shapes.push({ id: pa.id, z: 2 + i * 1e-4, box: toBox(pa) }));
+    p.roads.forEach((r, i) => shapes.push({ id: r.id, z: 3 + i * 1e-4, box: toBox(r) }));
+    const badgeH = fontSize * 1.05;
+    p.buildings.forEach((b, i) => {
+      const r = footprintRect(b);
+      shapes.push({ id: b.id, z: 5 + i * 1e-4, box: toBox(r) });
+      if (b.floors.length > 1) {
+        const bw = fontSize * 0.8 * 2 + 4 * px;
+        shapes.push({ id: `${b.id}:badge`, z: 5 + i * 1e-4 + 5e-5, box: { x: r.x + r.width - 2 * px - bw, y: r.y, w: bw, h: badgeH } });
+      }
+    });
+    if (p.infrastructure.enclosure.type !== 'Keine') {
+      for (const g of p.infrastructure.gates) {
+        if (g.gatehouse && g.gatehouse.floors > 0) shapes.push({ id: g.id, z: 6, box: toBox(gatehouseRect(p.site, g)) });
+      }
+    }
+    p.infrastructure.wells.forEach((w) => shapes.push({ id: w.id, z: 7, box: { x: w.x - 1.2, y: w.y - 1.2, w: 2.4, h: 2.4 } }));
+
+    const above = (id: string, z: number, owner: Box) =>
+      shapes.filter((sh) => sh.z > z && sh.id !== id && intersects(sh.box, owner)).map((sh) => sh.box);
+    const zOf = (id: string) => shapes.find((sh) => sh.id === id)?.z ?? 0;
+    const dimOf = (ph: string | undefined) => (phase && ph !== phase ? 0.35 : 1);
+
+    const reqs: LabelRequest[] = [];
+    for (const b of p.buildings) {
+      const owner = toBox(footprintRect(b));
+      const z = zOf(b.id);
+      const avoid = shapes.filter((sh) => (sh.z > z || sh.id === `${b.id}:badge`) && sh.id !== b.id && intersects(sh.box, owner)).map((sh) => sh.box);
+      reqs.push({
+        id: b.id,
+        className: 'building-label',
+        owner,
+        lines: [{ text: b.name, bold: true }],
+        placement: 'center',
+        allowVertical: true,
+        avoid,
+        opacity: dimOf(b.phase) * (b.status === 'abgewählt' ? 0.5 : 1),
+      });
+    }
+    for (const r of p.roads) {
+      const owner = toBox(r);
+      reqs.push({ id: r.id, className: 'road-label', owner, lines: [{ text: r.name, scale: 0.9 }], placement: 'along', allowVertical: true, avoid: above(r.id, zOf(r.id), owner) });
+    }
+    if (showWells) {
+      for (const w of p.infrastructure.wells) {
+        const owner = { x: w.x - 1.2, y: w.y - 1.2, w: 2.4, h: 2.4 };
+        const avoid = shapes.filter((sh) => sh.z >= 5 && sh.id !== w.id).map((sh) => sh.box);
+        reqs.push({ id: w.id, className: 'well-label', owner, lines: [{ text: w.kind === 'Zisterne' ? 'Zisterne' : 'Brunnen', scale: 0.85 }], placement: 'point', avoid, opacity: dimOf(w.phase) });
+      }
+    }
+    if (showZones) {
+      const zones = [...p.zones.filter((z) => z.kind !== 'reserve'), ...p.zones.filter((z) => z.kind === 'reserve')];
+      for (const z of zones) {
+        const owner = toBox(z);
+        const inc = zoneAnnualIncomeD(z);
+        const lines: LabelRequest['lines'] = [{ text: z.name, bold: true }];
+        // nicht erworben zeigt bereits die Schraffur; nur „erworben“ ausdrücklich nennen
+        if (z.kind === 'reserve' && z.purchased) lines.push({ text: 'Reserve · erworben', scale: 0.85, optional: true });
+        if (inc > 0) lines.push({ text: `Ertrag ${formatNum(Math.round(inc * 100) / 100)} D/Jahr`, scale: 0.85, optional: true });
+        reqs.push({ id: z.id, className: 'zone-label', owner, lines, placement: 'corners', avoid: above(z.id, zOf(z.id), owner) });
+      }
+    }
+    for (const pa of p.parcels) {
+      const owner = toBox(pa);
+      reqs.push({ id: pa.id, className: 'parcel-label', owner, lines: [{ text: pa.name, scale: 0.9 }], placement: 'corners', avoid: above(pa.id, zOf(pa.id), owner), opacity: dimOf(pa.phase) });
+    }
+    // Ausgewählte Objekte zuerst (Vorrang)
+    const selIds = new Set(selection.map((x) => x.id));
+    reqs.sort((a, b) => Number(selIds.has(b.id)) - Number(selIds.has(a.id)));
+    return layoutLabels(reqs, { fontSize, minFontSize: fontSize * 0.78, pad: 3 * px, measure: measureFn() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p, selection, px, fontSize, showZones, show, showWells, phase]);
 }

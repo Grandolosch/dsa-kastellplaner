@@ -247,3 +247,9 @@ table.grid td .field { min-width: 60px; }
 tr.phase-head td { background: var(--panel-alt, rgba(0, 0, 0, 0.05)); padding-top: 6px; }
 td.nowrap { white-space: nowrap; }
 .cost-tab .btn-row { margin-bottom: 6px; }
+
+/* Planbeschriftung: Halo für Lesbarkeit auf Flächen und Linien */
+.map-label, .map-label-halo text { paint-order: stroke; stroke: rgba(255, 255, 255, 0.85); stroke-linejoin: round; }
+.building-label { stroke: rgba(255, 255, 255, 0.6); }
+.road-label { fill: #6f6548; }
+.zone-label { fill: #4f4f44; }
