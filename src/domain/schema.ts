@@ -126,6 +126,8 @@ export const projectSchema = z.object({
     customPricePerAreaS: nn.nullable().optional(),
     additionalLandArea: nn,
     acquisitionExtrasD: nn,
+    phase: z.string().optional(),
+    status: z.enum(['geplant', 'bestehend']).optional(),
     citizenship: z.object({ enabled: z.boolean(), townInhabitants: nn }),
   }),
   reserveFraction: nn,
@@ -178,6 +180,7 @@ export const projectSchema = z.object({
       }),
     ),
     extrasD: nn,
+    extrasPhase: z.string().optional(),
   }),
   roads: z.array(z.object({ id: z.string(), name: z.string(), ...rect })),
   zones: z.array(

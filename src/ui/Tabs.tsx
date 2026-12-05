@@ -239,31 +239,29 @@ function CostsTab() {
     open: (x) => Math.max(0, x.totalD - x.paidD),
   });
   const [edit, setEdit] = useState(true);
-  const editable = (l: Line) => edit && !!l.refId && kindOfId(p, l.refId) !== null;
   const setLine = (l: Line, field: 'phase' | 'status', v: string) =>
-    update((d) => void setObjectPhaseStatus(d, l.refId!, field, v), `line:${l.refId}:${field}`);
+    update((d) => void setObjectPhaseStatus(d, l.edit!.key, field, v), `line:${l.edit!.key}:${field}`);
+  const statusOptions = (l: Line) =>
+    l.edit?.status === 'full'
+      ? [{ value: 'geplant', label: 'geplant' }, { value: 'bestehend', label: 'bestehend' }, { value: 'abgewählt', label: 'abgewählt (entfällt)' }]
+      : [{ value: 'geplant', label: 'geplant' }, { value: 'bestehend', label: l.group === 'Grundstück' ? 'bestehend (bereits erworben)' : 'bestehend' }];
   const lineRow = (l: Line) => (
     <tr
       key={l.id}
       className={l.refId && isSelected(selection, kindOfId(p, l.refId) ?? 'building', l.refId) ? 'selected' : ''}
       onClick={() => {
-        const k = l.refId ? kindOfId(p, l.refId) : null;
-        if (k) select({ kind: k, id: l.refId! });
+        const k = l.refId ? kindOfId(p, l.refId) : l.id === 'enclosure' || l.group === 'Grundstück' ? 'site' : null;
+        if (k) select({ kind: k, id: l.refId ?? 'site' });
       }}
     >
       <td>{l.group}</td>
-      <td><div className="cell-flex">{l.refId && <GotoButton id={l.refId} label={l.label} />}<span>{l.label}</span></div></td>
-      <td>{editable(l) ? <PhaseSelect label="" value={l.phase} onChange={(v) => setLine(l, 'phase', v)} /> : l.phase}</td>
+      <td><div className="cell-flex">{l.refId ? <GotoButton id={l.refId} label={l.label} /> : (l.id === 'enclosure' || l.group === 'Grundstück') && <GotoButton id="site" kind="site" label={l.label} />}<span>{l.label}</span></div></td>
+      <td>{edit && l.edit ? <PhaseSelect label="" value={l.phase} onChange={(v) => setLine(l, 'phase', v)} testId={`line-phase-${l.id}`} /> : l.phase}</td>
       <td>
-        {editable(l) ? (
-          <SelectField
-            label=""
-            value={l.status}
-            options={[{ value: 'geplant', label: 'geplant' }, { value: 'bestehend', label: 'bestehend' }, { value: 'abgewählt', label: 'abgewählt (entfällt)' }]}
-            onChange={(v) => setLine(l, 'status', v)}
-          />
+        {edit && l.edit?.status ? (
+          <SelectField label="" value={l.status} options={statusOptions(l)} onChange={(v) => setLine(l, 'status', v)} testId={`line-status-${l.id}`} />
         ) : (
-          l.status
+          <span title={l.edit && !l.edit.status ? 'Status folgt der Umfriedung bzw. ist nicht getrennt wählbar' : undefined}>{l.status}</span>
         )}
       </td>
       <td className="num">{formatNum(l.quantity)}</td>

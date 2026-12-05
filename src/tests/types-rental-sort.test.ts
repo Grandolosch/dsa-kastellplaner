@@ -100,3 +100,20 @@ describe('Sortierung', () => {
     expect(sortRows(rows, acc, null)).toBe(rows);
   });
 });
+
+describe('Phase/Status von Umfriedung und Grunderwerb', () => {
+  it('Kostenpositionen folgen Phase/Status; Summe bleibt', async () => {
+    const { setObjectPhaseStatus } = await import('../state/operations');
+    const p = produce(createStartProject(), (d) => {
+      setObjectPhaseStatus(d, 'enclosure', 'phase', 'Erweiterung');
+      setObjectPhaseStatus(d, 'land', 'status', 'bestehend');
+      setObjectPhaseStatus(d, 'land', 'phase', 'Erweiterung');
+    });
+    const lines = costLines(p);
+    expect(lines.find((l) => l.id === 'enclosure')?.phase).toBe('Erweiterung');
+    expect(lines.find((l) => l.id === 'land')?.status).toBe('bestehend');
+    expect(lines.find((l) => l.id === 'land')?.phase).toBe('Erweiterung');
+    expect(summarize(p, lines).totalD).toBeCloseTo(EXPECTED.totalD, 6);
+    expect(loadProject(JSON.parse(JSON.stringify(p))).site.status).toBe('bestehend');
+  });
+});

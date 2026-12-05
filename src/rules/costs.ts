@@ -223,6 +223,11 @@ export interface CostLine {
   unitPriceS: number;
   amountS: number;
   source: string;
+  /**
+   * Was sich an dieser Position direkt bearbeiten lässt: key = Objekt-ID oder 'enclosure' / 'land' /
+   * 'infra-extras'; status 'full' inkl. „abgewählt“, 'basic' nur geplant/bestehend, false = nicht änderbar.
+   */
+  edit?: { key: string; status: 'full' | 'basic' | false };
 }
 
 /** Ist ein Gebäude eine kostenwirksame Instanz? (Vorlagen und abgewählte Gebäude zählen nicht) */
@@ -249,6 +254,7 @@ export function costLines(p: Project): CostLine[] {
       category: b.category,
       label: b.name,
       refId: b.id,
+      edit: { key: b.id, status: 'full' },
       phase: b.phase || defaultPhase,
       status: b.status,
       quantity: c.totalArea,
@@ -269,6 +275,7 @@ export function costLines(p: Project): CostLine[] {
     const price = enclosurePricePerStepS(p);
     lines.push({
       id: 'enclosure',
+      edit: { key: 'enclosure', status: 'full' },
       group: 'Infrastruktur',
       category: enc.type,
       label: `${enc.type} (Umfang ${fmtPlain(geo.perimeter)} − Tore ${fmtPlain(geo.openings)} Schritt)`,
@@ -287,6 +294,7 @@ export function costLines(p: Project): CostLine[] {
         category: 'Tor',
         label: `Tor ${sideLabel(g.side)}`,
         refId: g.id,
+        edit: { key: g.id, status: false },
         phase: g.phase || encPhase,
         status: encStatus,
         quantity: 1,
@@ -303,6 +311,7 @@ export function costLines(p: Project): CostLine[] {
           category: 'Torhaus',
           label: `Torhaus ${sideLabel(g.side)} (${g.gatehouse.material}, ${g.gatehouse.floors} Geschosse)`,
           refId: g.id,
+          edit: { key: g.id, status: false },
           phase: g.phase || encPhase,
           status: encStatus,
           quantity: num(g.gatehouse.floors),
@@ -324,6 +333,7 @@ export function costLines(p: Project): CostLine[] {
       category: w.kind,
       label: w.name,
       refId: w.id,
+      edit: { key: w.id, status: 'full' },
       phase: w.phase || defaultPhase,
       status: w.status,
       quantity: 1,
@@ -348,6 +358,7 @@ export function costLines(p: Project): CostLine[] {
       category: 'Pflaster',
       label: pv.name,
       refId: pv.id,
+      edit: { key: pv.id, status: 'full' },
       phase: pv.phase || defaultPhase,
       status: pv.status,
       quantity: area,
@@ -367,6 +378,7 @@ export function costLines(p: Project): CostLine[] {
       category: 'Hofmauer',
       label: cw.name,
       refId: cw.id,
+      edit: { key: cw.id, status: 'full' },
       phase: cw.phase || defaultPhase,
       status: cw.status,
       quantity: len,
@@ -387,6 +399,7 @@ export function costLines(p: Project): CostLine[] {
       category: 'Kanal',
       label: sw.name,
       refId: sw.id,
+      edit: { key: sw.id, status: 'full' },
       phase: sw.phase || defaultPhase,
       status: sw.status,
       quantity: len,
@@ -403,7 +416,8 @@ export function costLines(p: Project): CostLine[] {
       group: 'Infrastruktur',
       category: 'Sonstiges',
       label: 'Weitere Infrastruktur (manuell)',
-      phase: defaultPhase,
+      edit: { key: 'infra-extras', status: false },
+      phase: inf.extrasPhase || defaultPhase,
       status: 'geplant',
       quantity: 1,
       unit: 'pauschal',
@@ -414,13 +428,17 @@ export function costLines(p: Project): CostLine[] {
   }
 
   const land = landSummary(p);
+  const landPhase = p.site.phase || defaultPhase;
+  const landStatus = p.site.status === 'bestehend' ? 'bestehend' : 'geplant';
+  const landEdit = { key: 'land', status: 'basic' as const };
   lines.push({
     id: 'land',
     group: 'Grundstück',
     category: 'Boden',
     label: `Grund (${p.site.landType})`,
-    phase: defaultPhase,
-    status: 'geplant',
+    edit: landEdit,
+    phase: landPhase,
+    status: landStatus,
     quantity: land.purchasedArea,
     unit: 'Rechtschritt',
     unitPriceS: land.pricePerAreaS,
@@ -433,8 +451,9 @@ export function costLines(p: Project): CostLine[] {
       group: 'Grundstück',
       category: 'Erwerbsnebenkosten',
       label: 'Geschenke / Erwerbsnebenkosten',
-      phase: defaultPhase,
-      status: 'geplant',
+      edit: landEdit,
+      phase: landPhase,
+      status: landStatus,
       quantity: 1,
       unit: 'pauschal',
       unitPriceS: dToS(num(p.site.acquisitionExtrasD), r),
@@ -449,8 +468,9 @@ export function costLines(p: Project): CostLine[] {
       group: 'Grundstück',
       category: 'Bürgerrecht',
       label: `Bürgerrecht (1 H je Einwohner, ${p.site.citizenship.townInhabitants} Einw.)`,
-      phase: defaultPhase,
-      status: 'geplant',
+      edit: landEdit,
+      phase: landPhase,
+      status: landStatus,
       quantity: num(p.site.citizenship.townInhabitants),
       unit: 'Einwohner',
       unitPriceS: 1 / (num(r.hellerPerSilver) || 10),

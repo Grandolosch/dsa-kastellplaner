@@ -238,6 +238,8 @@ export interface Infrastructure {
   sewerSegments: SewerSegment[];
   /** Weitere Infrastruktur, Dukaten */
   extrasD: number;
+  /** Bauphase der weiteren Infrastruktur (fehlt = erste Phase) */
+  extrasPhase?: string;
 }
 
 export interface Road extends Rect {
@@ -298,6 +300,10 @@ export interface Site {
   additionalLandArea: number;
   /** Geschenke/Erwerbsnebenkosten, Dukaten */
   acquisitionExtrasD: number;
+  /** Bauphase für Grunderwerb, Nebenkosten und Bürgerrecht (fehlt = erste Phase) */
+  phase?: string;
+  /** „bestehend“ = Grund bereits erworben (fehlt = geplant) */
+  status?: 'geplant' | 'bestehend';
   /** Bürgerrecht (S. 122): 1 Heller je Einwohner der Stadt */
   citizenship: { enabled: boolean; townInhabitants: number };
 }

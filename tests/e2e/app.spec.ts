@@ -216,3 +216,18 @@ test('Gebäudeliste direkt bearbeiten (Status, Phase, Maße) und zum Gebäude sp
   await expect(page.getByTestId('focus-flash')).toBeVisible();
   await expect(page.getByTestId('building-editor')).toContainText('Mannschaftsbaracke 5');
 });
+
+test('Kosten: Phase und Status von Palisade und Grunderwerb direkt ändern', async ({ page }) => {
+  await fresh(page);
+  await page.getByTestId('tab-kosten').click();
+  await page.getByTestId('line-phase-enclosure').selectOption('Erweiterung');
+  await page.getByTestId('line-status-land').selectOption('bestehend');
+  await expect(page.getByTestId('line-phase-enclosure')).toHaveValue('Erweiterung');
+  await expect(page.getByTestId('line-status-land')).toHaveValue('bestehend');
+  // Palisade abwählen: Infrastrukturkosten sinken, Zeile verschwindet
+  await page.getByTestId('line-status-enclosure').selectOption('abgewählt');
+  await expect(page.getByTestId('line-status-enclosure')).toHaveCount(0);
+  await expect(page.getByTestId('header-total')).not.toHaveText('34.832,00 D');
+  await page.getByTestId('undo').click();
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
+});

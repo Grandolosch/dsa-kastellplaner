@@ -249,6 +249,22 @@ export function applyTemplateToInstances(p: Project, templateId: string): number
 /** Phase oder Status eines beliebigen kostenwirksamen Objekts setzen (Gebäude, Tor, Brunnen, Pflaster, Mauer, Kanal) */
 export function setObjectPhaseStatus(p: Project, id: string, field: 'phase' | 'status', value: string): boolean {
   const inf = p.infrastructure;
+  // Positionen ohne eigenes Planobjekt
+  if (id === 'enclosure') {
+    if (field === 'phase') inf.enclosure.phase = value;
+    else inf.enclosure.status = value as Building['status'];
+    return true;
+  }
+  if (id === 'land') {
+    if (field === 'phase') p.site.phase = value;
+    else p.site.status = value === 'bestehend' ? 'bestehend' : 'geplant';
+    return true;
+  }
+  if (id === 'infra-extras') {
+    if (field !== 'phase') return false;
+    inf.extrasPhase = value;
+    return true;
+  }
   const lists: { id: string; phase: string; status?: string }[][] = [
     p.buildings,
     inf.gates,

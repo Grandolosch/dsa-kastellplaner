@@ -172,6 +172,15 @@ export function SiteEditor() {
           <span>davon Reserven/Parzellen</span><span>{formatArea(land.purchasedReserveArea + land.purchasedParcelArea)}</span>
           <span>Grundkosten</span><span>{formatD(derived.summary.landD)}</span>
         </div>
+        <div className="grid2">
+          <PhaseSelect value={p.site.phase || p.phases[0]?.name || ''} onChange={(v) => u('site-ph')((d) => void (d.site.phase = v))} label="Bauphase Grunderwerb" />
+          <SelectField
+            label="Status Grunderwerb"
+            value={p.site.status ?? 'geplant'}
+            options={[{ value: 'geplant', label: 'geplant' }, { value: 'bestehend', label: 'bestehend (bereits erworben)' }]}
+            onChange={(v) => u('site-st')((d) => void (d.site.status = v))}
+          />
+        </div>
       </Section>
       <Section title="Umfriedung (automatisch entlang der Grundstücksgrenze)">
         <SelectField label="Art" value={enc.type} options={['Keine', 'Palisade', 'Wehrmauer'] as const} onChange={(v) => u('enc-t')((d) => void (d.infrastructure.enclosure.type = v))} testId="enclosure-type" />
@@ -215,6 +224,9 @@ export function SiteEditor() {
       </Section>
       <Section title="Weitere Infrastruktur">
         <NumberField label="Weitere Infrastruktur (manuell)" unit="D" min={0} value={p.infrastructure.extrasD} onChange={(v) => u('inf-ex')((d) => void (d.infrastructure.extrasD = v))} title="Freier Betrag, keine Regelposition" />
+        {p.infrastructure.extrasD > 0 && (
+          <PhaseSelect value={p.infrastructure.extrasPhase || p.phases[0]?.name || ''} onChange={(v) => u('inf-exph')((d) => void (d.infrastructure.extrasPhase = v))} />
+        )}
         <NumberField label="Kostenreserve" percent min={0} value={p.reserveFraction} onChange={(v) => u('reserve')((d) => void (d.reserveFraction = v))} title="Planungsannahme, Standard 10 %; nicht als bezahlte Baukosten behandelt" />
       </Section>
     </div>
