@@ -2,7 +2,11 @@ import { useStore } from '../state/store';
 import type { Building, Rotation } from '../domain/types';
 import { BUILDING_STATUSES, GROUNDS, MATERIALS, ORIEL_TYPES, WINDOW_TYPES } from '../domain/types';
 import { buildingCost, floorArea, sToD } from '../rules/costs';
-import { addAnnex, deleteBuildings, duplicateBuilding, rotateBuilding, saveAsTemplate } from '../state/operations';
+import { addAnnex, applyTemplateToInstances, deleteBuildings, deleteTemplate, duplicateBuilding, duplicateTemplate, rotateBuilding, saveAsTemplate } from '../state/operations';
+import { buildingAnnualRentD } from '../rules/income';
+import { usePlaceTemplate } from './usePlaceTemplate';
+
+const NEW_CAT = '__neue_kategorie__';
 import { CheckField, NumberField, Section, SelectField, TextField } from './controls';
 import { formatArea, formatD, formatNum } from './format';
 import { CATEGORY_LABELS } from './colors';
@@ -11,30 +15,72 @@ import { newId } from '../domain/defaults';
 import { IssueList } from './IssueList';
 import { PhaseSelect } from './PhaseSelect';
 
-export function BuildingEditor({ b }: { b: Building }) {
+/**
+ * Editor für ein platziertes Gebäude oder – mit kind = 'template' – für einen Gebäudetyp (Vorlage).
+ * Gebäudetypen haben keine Lage im Plan und kosten nichts, bis sie platziert werden.
+ */
+export function BuildingEditor({ b, kind = 'building' }: { b: Building; kind?: 'building' | 'template' }) {
   const { project: p, derived, update, select, notify } = useStore();
+  const isTpl = kind === 'template';
+  const placeTemplate = usePlaceTemplate();
   const set = (recipe: (x: Building) => void, field: string) =>
     update((d) => {
-      const x = d.buildings.find((y) => y.id === b.id);
+      const x = isTpl ? d.templates.find((y) => y.id === b.id) : d.buildings.find((y) => y.id === b.id);
       if (x) recipe(x as Building);
-    }, `b:${b.id}:${field}`);
+    }, `${isTpl ? 't' : 'b'}:${b.id}:${field}`);
+  const instances = isTpl ? p.buildings.filter((x) => x.templateId === b.id) : [];
+  const rentD = buildingAnnualRentD({ ...b, status: 'geplant' }, p);
   const c = buildingCost(b, p.rules, p.variants);
   const fp = footprintRect(b);
   // Alle Meldungen zu diesem Gebäude (Regeln, Kollision, Grenzen) aus dem zentralen Prüfprotokoll
   const issues = derived.issues.filter((i) => i.refId === b.id);
   const parent = b.parentId ? p.buildings.find((x) => x.id === b.parentId) : undefined;
   const annexes = p.buildings.filter((x) => x.parentId === b.id);
-  const categories = Array.from(new Set([...Object.keys(CATEGORY_LABELS), ...p.buildings.map((x) => x.category)]));
+  const categories = Array.from(new Set([...Object.keys(CATEGORY_LABELS), ...p.buildings.map((x) => x.category), ...p.templates.map((x) => x.category), b.category]));
 
   return (
     <div className="editor" data-testid="building-editor">
       <div className="editor-head">
-        <h2>{b.name}</h2>
-        <div className="cost-big" data-testid="building-cost" title="Gesamtkosten dieses Gebäudes">
+        <h2>{isTpl && <span className="muted small">Gebäudetyp · </span>}{b.name}</h2>
+        <div className="cost-big" data-testid="building-cost" title={isTpl ? 'Kosten je platziertem Gebäude dieses Typs' : 'Gesamtkosten dieses Gebäudes'}>
           {formatD(c.totalD)}
         </div>
       </div>
-      <div className="btn-row">
+      {isTpl && (
+        <>
+          <div className="hint">
+            Gebäudetyp: kostet nichts, bis er platziert wird. Jedes platzierte Gebäude ist eine eigene Kopie.
+            {instances.length > 0 ? ` Bisher ${instances.length}× platziert.` : ' Noch nicht platziert.'}
+          </div>
+          <div className="btn-row">
+            <button className="primary" onClick={() => placeTemplate(b.id)} data-testid="tpl-place">Im Plan platzieren</button>
+            <button onClick={() => {
+              const id = newId('tpl');
+              update((d) => void duplicateTemplate(d, b.id, id));
+              select({ kind: 'template', id });
+            }}>Duplizieren</button>
+            {instances.length > 0 && (
+              <button
+                onClick={() => {
+                  if (!window.confirm(`Bauweise, Maße, Ausstattung, Kapazität und Vermietung dieses Typs auf alle ${instances.length} platzierten Gebäude übertragen? Name, Lage, Status und Bauphase bleiben. (Rückgängig mit Strg+Z)`)) return;
+                  update((d) => void applyTemplateToInstances(d, b.id));
+                  notify(`Auf ${instances.length} Gebäude übertragen.`);
+                }}
+                title="Änderungen am Typ auf alle bereits platzierten Gebäude dieses Typs übertragen"
+                data-testid="tpl-apply"
+              >
+                Auf {instances.length} platzierte übertragen
+              </button>
+            )}
+            <button className="danger" onClick={() => {
+              update((d) => void deleteTemplate(d, b.id));
+              select(null);
+              notify(`Gebäudetyp „${b.name}“ gelöscht – platzierte Gebäude bleiben erhalten (Rückgängig mit Strg+Z).`);
+            }}>Löschen</button>
+          </div>
+        </>
+      )}
+      {!isTpl && <div className="btn-row">
         <button onClick={() => {
           const id = newId('building');
           update((d) => void duplicateBuilding(d, b.id, id));
@@ -45,17 +91,36 @@ export function BuildingEditor({ b }: { b: Building }) {
           update((d) => void addAnnex(d, b.id, undefined, id));
           { select({ kind: 'building', id }); notify('Anbau angelegt – eigene Kosten, keine zusätzliche Haushaltskapazität.'); }
         }} title="Anbau an dieses Gebäude (erhöht die Grundfläche, nicht die Haushaltszahl)">+ Anbau</button>
-        <button onClick={() => { update((d) => void saveAsTemplate(d, b.id)); notify('Als Vorlage gespeichert.'); }} title="Als Vorlage speichern">Als Vorlage</button>
+        <button onClick={() => {
+          const id = newId('tpl');
+          update((d) => void saveAsTemplate(d, b.id, id));
+          notify('Als Gebäudetyp gespeichert – im Katalog links unter „Gebäudetypen“.');
+        }} title="Als eigenen Gebäudetyp speichern (wiederverwendbar)" data-testid="save-as-type">Als Gebäudetyp</button>
         <button className="danger" onClick={() => { update((d) => deleteBuildings(d, [b.id])); select(null); notify(`${b.name} gelöscht (Rückgängig mit Strg+Z).`); }} title="Löschen (Entf)">Löschen</button>
-      </div>
+      </div>}
+      {!isTpl && b.templateId && p.templates.some((t) => t.id === b.templateId) && (
+        <div className="hint small">
+          Typ: <button className="link" onClick={() => select({ kind: 'template', id: b.templateId! })}>{p.templates.find((t) => t.id === b.templateId)!.name}</button>
+        </div>
+      )}
 
       <Section title="Allgemein">
         <TextField label="Name" value={b.name} onChange={(v) => set((x) => void (x.name = v), 'name')} testId="b-name" />
         <div className="grid2">
-          <SelectField label="Kategorie" value={b.category} options={categories.map((k) => ({ value: k, label: CATEGORY_LABELS[k] ?? k }))} onChange={(v) => set((x) => void (x.category = v), 'cat')} />
-          <SelectField label="Status" value={b.status} options={BUILDING_STATUSES} onChange={(v) => set((x) => void (x.status = v), 'status')} title="geplant / bestehend (bereits entstanden) / abgewählt (nicht berechnet)" testId="b-status" />
-          <PhaseSelect value={b.phase} onChange={(v) => set((x) => void (x.phase = v), 'phase')} />
-          {parent ? (
+          <SelectField
+            label="Kategorie"
+            value={b.category}
+            options={[...categories.map((k) => ({ value: k, label: CATEGORY_LABELS[k] ?? k })), { value: NEW_CAT, label: '+ Neue Kategorie …' }]}
+            onChange={(v) => {
+              if (v !== NEW_CAT) return set((x) => void (x.category = v), 'cat');
+              const name = window.prompt('Name der neuen Kategorie (z. B. „Taverne“, „Mietshaus“):', '')?.trim();
+              if (name) set((x) => void (x.category = name), 'cat');
+            }}
+            testId="b-category"
+          />
+          {!isTpl && <SelectField label="Status" value={b.status} options={BUILDING_STATUSES} onChange={(v) => set((x) => void (x.status = v), 'status')} title="geplant / bestehend (bereits entstanden) / abgewählt (nicht berechnet)" testId="b-status" />}
+          <PhaseSelect value={b.phase} onChange={(v) => set((x) => void (x.phase = v), 'phase')} label={isTpl ? 'Bauphase (Vorschlag)' : 'Bauphase'} />
+          {isTpl ? <div /> : parent ? (
             <div className="field"><label>Anbau an</label><button className="link" onClick={() => select({ kind: 'building', id: parent.id })}>{parent.name}</button></div>
           ) : <div />}
         </div>
@@ -66,10 +131,10 @@ export function BuildingEditor({ b }: { b: Building }) {
         )}
       </Section>
 
-      <Section title="Lage und Maße">
+      <Section title={isTpl ? 'Maße' : 'Lage und Maße'}>
         <div className="grid2">
-          <NumberField label="X (links)" unit="Schritt" value={b.x} onChange={(v) => set((x) => void (x.x = v), 'x')} testId="b-x" title="Linke Kante in Schritt vom Ursprung (links oben)" />
-          <NumberField label="Y (oben)" unit="Schritt" value={b.y} onChange={(v) => set((x) => void (x.y = v), 'y')} testId="b-y" />
+          {!isTpl && <NumberField label="X (links)" unit="Schritt" value={b.x} onChange={(v) => set((x) => void (x.x = v), 'x')} testId="b-x" title="Linke Kante in Schritt vom Ursprung (links oben)" />}
+          {!isTpl && <NumberField label="Y (oben)" unit="Schritt" value={b.y} onChange={(v) => set((x) => void (x.y = v), 'y')} testId="b-y" />}
           <NumberField label="Breite (EG)" unit="Schritt" min={0.1} value={b.width} onChange={(v) => set((x) => void (x.width = v), 'w')} testId="b-width" title="Unrotierte Breite des Erdgeschosses" />
           <NumberField label="Tiefe (EG)" unit="Schritt" min={0.1} value={b.depth} onChange={(v) => set((x) => void (x.depth = v), 'd')} testId="b-depth" />
         </div>
@@ -77,7 +142,7 @@ export function BuildingEditor({ b }: { b: Building }) {
           <label>Drehung</label>
           <div className="btn-row tight">
             {([0, 90, 180, 270] as Rotation[]).map((r) => (
-              <button key={r} className={b.rotation === r ? 'active' : ''} onClick={() => update((d) => rotateBuilding(d, b.id, r))} aria-pressed={b.rotation === r}>{r}°</button>
+              <button key={r} className={b.rotation === r ? 'active' : ''} onClick={() => (isTpl ? set((x) => void (x.rotation = r), 'rot') : update((d) => rotateBuilding(d, b.id, r)))} aria-pressed={b.rotation === r}>{r}°</button>
             ))}
           </div>
         </div>
@@ -152,7 +217,7 @@ export function BuildingEditor({ b }: { b: Building }) {
           <NumberField label="Weibel" min={0} integer value={b.capacity.weibel} onChange={(v) => set((x) => void (x.capacity.weibel = v), 'cw')} />
           <NumberField label="Hauptleute" min={0} integer value={b.capacity.captains} onChange={(v) => set((x) => void (x.capacity.captains = v), 'cc')} title="Dienstwohnungen" />
         </div>
-        {!b.parentId && (
+        {!b.parentId && !isTpl && (
           <SelectField
             label="Haushalt (Familienhaus)"
             value={b.householdId ?? ''}
@@ -162,6 +227,37 @@ export function BuildingEditor({ b }: { b: Building }) {
         )}
         {b.parentId && <div className="hint">Anbau: erhöht die Grundfläche, keine eigene Haushaltskapazität.</div>}
         <TextField label="Notiz" value={b.note} multiline onChange={(v) => set((x) => void (x.note = v), 'note')} />
+      </Section>
+
+      <Section title="Vermietung">
+        <CheckField
+          label="Zur Vermietung markiert"
+          checked={!!b.rental && b.rental.mode !== 'keine'}
+          onChange={(v) =>
+            set((x) => {
+              if (v) x.rental = { mode: x.rental?.mode && x.rental.mode !== 'keine' ? x.rental.mode : 'pauschal', amountD: x.rental?.amountD ?? 0, period: x.rental?.period ?? 'jahr', note: x.rental?.note ?? '' };
+              else if (x.rental) x.rental.mode = 'keine';
+            }, 'rent')
+          }
+          testId="b-rental"
+        />
+        {b.rental && b.rental.mode !== 'keine' && (
+          <>
+            <div className="grid2">
+              <SelectField label="Berechnung" value={b.rental.mode} options={[{ value: 'pauschal', label: 'Pauschalbetrag' }, { value: 'proRechtschritt', label: 'je Rechtschritt Nutzfläche' }]} onChange={(v) => set((x) => void (x.rental!.mode = v), 'rm')} />
+              <SelectField label="Zeitraum" value={b.rental.period} options={[{ value: 'jahr', label: 'pro Jahr' }, { value: 'monat', label: 'pro Monat' }]} onChange={(v) => set((x) => void (x.rental!.period = v), 'rp')} />
+              <NumberField label={b.rental.mode === 'pauschal' ? 'Miete' : 'Miete je Rechtschritt'} unit="D" min={0} value={b.rental.amountD} onChange={(v) => set((x) => void (x.rental!.amountD = v), 'ra')} testId="b-rental-amount" />
+              <TextField label="Mieter / Nutzung" value={b.rental.note} onChange={(v) => set((x) => void (x.rental!.note = v), 'rn')} />
+            </div>
+            <div className="kv">
+              <span>Miete pro Jahr</span><span data-testid="b-rental-year">{formatD(rentD)}</span>
+              <span>Miete pro Monat</span><span>{formatD(rentD / 12)}</span>
+              {rentD > 0 && c.totalD > 0 && (<><span>Baukosten gedeckt nach</span><span>{formatNum(Math.round((c.totalD / rentD) * 10) / 10)} Jahren</span></>)}
+            </div>
+            {!isTpl && b.status === 'abgewählt' && <div className="hint">Abgewählt: Miete wird nicht eingerechnet.</div>}
+          </>
+        )}
+        <p className="muted small">Planungsannahme, keine DSA-Regel. Wird getrennt von den Baukosten ausgewiesen.</p>
       </Section>
 
       <Section title="Kostenaufschlüsselung">
@@ -182,7 +278,7 @@ export function BuildingEditor({ b }: { b: Building }) {
         {b.status === 'abgewählt' && <div className="hint">Abgewählt: wird nicht in die Summen eingerechnet.</div>}
       </Section>
 
-      {issues.length > 0 && (
+      {!isTpl && issues.length > 0 && (
         <Section title={`Prüfhinweise (${issues.length})`}>
           <IssueList issues={issues} compact />
         </Section>

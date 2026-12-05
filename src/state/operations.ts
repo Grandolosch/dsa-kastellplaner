@@ -89,7 +89,7 @@ export function instantiateTemplate(
   return b.id;
 }
 
-export function saveAsTemplate(p: Project, buildingId: string): string | null {
+export function saveAsTemplate(p: Project, buildingId: string, id: string = newId('tpl')): string | null {
   const src = p.buildings.find((b) => b.id === buildingId);
   if (!src) return null;
   const { x: _x, y: _y, householdId: _h, parentId: _p, ...rest } = deepCopy(src);
@@ -97,8 +97,10 @@ export function saveAsTemplate(p: Project, buildingId: string): string | null {
   void _y;
   void _h;
   void _p;
-  const id = newId('tpl');
-  p.templates.push({ ...rest, id, name: `${src.name} (Vorlage)`, status: 'geplant' });
+  delete (rest as Partial<Building>).templateId;
+  p.templates.push({ ...rest, id, name: `${src.name} (Typ)`, status: 'geplant' });
+  // Das Ausgangsgebäude gehört ab jetzt zu diesem Typ (für „auf platzierte übertragen“)
+  src.templateId = id;
   return id;
 }
 
@@ -163,4 +165,83 @@ export function resizeBuilding(p: Project, id: string, width: number, depth: num
   if (!b) return;
   b.width = width;
   b.depth = depth;
+}
+
+/** Neuer, leerer Gebäudetyp (Vorlage) mit Standardwerten; kostet nichts, bis er platziert wird. */
+export function createTemplate(p: Project, id: string, name = 'Neuer Gebäudetyp'): string {
+  p.templates.push({
+    id,
+    name,
+    category: 'sonstiges',
+    status: 'geplant',
+    phase: p.phases[0]?.name ?? 'Kastell',
+    width: 10,
+    depth: 6,
+    rotation: 0,
+    floors: [{ material: 'Fachwerk' }],
+    fortified: false,
+    unusual: false,
+    furnitureFactor: p.rules.furnitureDefault,
+    fireproofRoof: true,
+    windows: [{ type: 'Holzladen', count: 6, areaEach: 1 }],
+    basement: { area: 0, ground: 'normal' },
+    hypocaustArea: 0,
+    oriels: [],
+    extrasD: 0,
+    capacity: { soldiers: 0, weibel: 0, captains: 0 },
+    note: '',
+  });
+  return id;
+}
+
+export function duplicateTemplate(p: Project, templateId: string, id: string): string | null {
+  const tpl = p.templates.find((t) => t.id === templateId);
+  if (!tpl) return null;
+  p.templates.push({ ...deepCopy(tpl), id, name: `${tpl.name} (Kopie)` });
+  return id;
+}
+
+/** Löscht nur den Gebäudetyp; bereits platzierte Gebäude bleiben unverändert erhalten. */
+export function deleteTemplate(p: Project, templateId: string): void {
+  p.templates = p.templates.filter((t) => t.id !== templateId);
+}
+
+/** Bauweise-Felder, die ein Gebäudetyp an seine platzierten Gebäude weitergeben kann */
+const TYPE_FIELDS = [
+  'category',
+  'width',
+  'depth',
+  'floors',
+  'fortified',
+  'unusual',
+  'furnitureFactor',
+  'fireproofRoof',
+  'windows',
+  'basement',
+  'hypocaustArea',
+  'oriels',
+  'extrasD',
+  'capacity',
+  'rental',
+] as const;
+
+/**
+ * Überträgt die Bauweise eines Gebäudetyps auf alle daraus platzierten Gebäude.
+ * Linke obere Ecke, Name, Drehung, Status, Bauphase, Haushalt und Notiz der Gebäude bleiben erhalten.
+ * Liefert die Anzahl geänderter Gebäude.
+ */
+export function applyTemplateToInstances(p: Project, templateId: string): number {
+  const tpl = p.templates.find((t) => t.id === templateId);
+  if (!tpl) return 0;
+  let n = 0;
+  for (const b of p.buildings) {
+    if (b.templateId !== templateId) continue;
+    for (const k of TYPE_FIELDS) {
+      const v = deepCopy(tpl[k]);
+      if (v === undefined) delete (b as Partial<Building>)[k];
+      else (b as unknown as Record<string, unknown>)[k] = v;
+    }
+    n++;
+  }
+  return n;
 }

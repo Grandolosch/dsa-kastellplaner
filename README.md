@@ -52,7 +52,7 @@ Für die Browsertests muss einmalig ein Playwright-Chromium vorhanden sein (`npx
 | **Links** | Gebäudekatalog mit Suche und Filtern (Typ/Phase/Status), Vorlagen platzieren, Werkzeuge: Gebäude, Brunnen/Zisterne, Pflaster, Hofmauer, Kanal, Parzelle, Weg, Zone/Reserve, Grundstück & Umfriedung |
 | **Mitte** | Lageplan in Schritt (1 Schritt ≈ 1 m). Mausrad = Zoom, Ziehen auf freier Fläche = Ansicht verschieben, Klick = auswählen, Umschalt+Klick = Mehrfachauswahl, Ziehen = verschieben (am Raster gefangen), Griffe = Größe ändern, Linienpunkte ziehen, Tore entlang der Mauer ziehen. Maßstabsleiste, Nordpfeil, Cursorposition |
 | **Rechts** | Eigenschaften des ausgewählten Objekts mit Einheiten, Live-Kostenaufschlüsselung, Kapazität, Prüfhinweise |
-| **Unten** | Gebäudeliste (wie Excel), Kosten, Bevölkerung, Bauphasen, Regelpreise, Prüfprotokoll, Projekte |
+| **Unten** | Gebäudeliste (wie Excel, sortierbar), Kosten, Bevölkerung, Bauphasen, Vermietung, Regelpreise, Prüfprotokoll, Projekte |
 
 **Tastatur:** `Strg+Z` rückgängig, `Strg+Y`/`Strg+Umschalt+Z` wiederholen, `Entf` löschen, `Strg+D` kopieren,
 `R` um 90° drehen, Pfeiltasten verschieben (Rastermaß; mit Umschalt 1 Schritt), `Esc` Auswahl aufheben.
@@ -149,11 +149,29 @@ Weitere Umsetzungsentscheidungen:
   Zwischensummen) oder nach Kostengruppe gliedern. Neue Bauphasen entstehen über „+ Neue Bauphase …“ in jeder
   Phasenauswahl (Gebäude, Infrastruktur, Kopfzeilenfilter, Kostenreiter); im Reiter *Bauphasen* lassen sie sich
   umbenennen, umsortieren (↑/↓) und – wenn leer – löschen.
+- **Eigene Gebäudetypen:** Links unter „Gebäudetypen“ legt „+ Neuer Gebäudetyp“ einen Typ an; Klick auf den
+  Namen öffnet ihn im selben Editor wie ein Gebäude (Maße, Geschosse, Bauweise, Ausstattung, Kapazität,
+  Vermietung, neue Kategorie über „+ Neue Kategorie …“). Typen kosten nichts, bis sie platziert werden; jedes
+  platzierte Gebäude ist eine eigene Kopie. „Auf n platzierte übertragen“ überträgt spätere Änderungen am Typ
+  auf alle daraus platzierten Gebäude (Name, Lage, Status, Bauphase, Haushalt und Notiz bleiben). Jedes Gebäude
+  lässt sich mit „Als Gebäudetyp“ zum Typ machen.
+- **Vermietung von Gebäuden (Planungsannahme):** Im Gebäudeeditor „Zur Vermietung markiert“ mit Miete pauschal
+  oder je Rechtschritt Nutzfläche, pro Jahr/Monat, Mieter. Im Plan mit „M“ markiert, in der Gebäudeliste als
+  Spalte „Miete/Jahr“. Der Reiter **Vermietung** listet alle vermieteten Gebäude und Zonen (sortierbar) mit
+  Monats-/Jahresertrag, Baukosten bzw. Bodenwert und Amortisation; dort lassen sich weitere Gebäude markieren.
+  Abgewählte Gebäude zählen nicht.
+- **Sortierbare Tabellen:** Gebäudeliste, Kostenpositionen (in der Phasenansicht innerhalb jeder Phase),
+  Phasenübersicht, Vermietung, Regelpreise und Projekte lassen sich per Klick auf die Spaltenüberschrift auf-
+  und absteigend sortieren; ein dritter Klick stellt die ursprüngliche Reihenfolge her. Bearbeitbare Werte
+  (z. B. Regelwert) werden während der Eingabe nicht umsortiert.
+- **Planbeschriftung:** Beschriftungen bleiben innerhalb ihrer Form, überdecken keine darüberliegenden Objekte
+  und keine anderen Beschriftungen; bei Platzmangel werden sie verkleinert, gedreht oder mit „…“ gekürzt
+  (Volltext als Tooltip).
 - **Ertragswert von Zonen (Planungsannahme, keine DSA-Regel):** Jede Zone/Reserve kann einen Ertrag haben
   (z. B. Untervermietung, Pacht) – pauschal oder je Rechtschritt, pro Jahr oder pro Monat, oder als **Pacht aus
   geschätztem Bodenpreis**: Fläche × Bodenpreis (S/Rechtschritt) = Bodenwert, davon ein jährlicher Pachtsatz
   (Vorschlag 5 %, frei änderbar; der Bodenpreis des Kastellgrundstücks lässt sich per Knopf übernehmen). Erträge werden
-  getrennt ausgewiesen (Kostenreiter, Übersicht, Plan-Beschriftung, XLSX-Blatt „Zonen und Erträge“) und nie mit
+  getrennt ausgewiesen (Kostenreiter, Übersicht, Plan-Beschriftung, XLSX-Blatt „Vermietung und Erträge“) und nie mit
   den Baukosten verrechnet; angegeben wird zusätzlich, nach wie vielen Jahren die Kosten gedeckt wären.
   Projektschema v3; ältere Dateien (v1/v2) werden beim Laden automatisch ohne Ertrag ergänzt.
 
@@ -161,15 +179,16 @@ Weitere Umsetzungsentscheidungen:
 
 ## Tests
 
-- `npm test` – 62 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
+- `npm test` – 75 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
   Resize, Drehung, Kopie, Regelvarianten, Wehrmauer, keine Umfriedung, Grundstück Dorf/Wildnis/Reserven, Keller,
   Hypokaustum, Tragregeln, Familienhaus/Anbau, Bevölkerungsszenario, Kollisionen/Grenzen, NaN/negative Werte,
   Torüberschneidungen), Kosten je Bauphase, Zonenerträge, direkter Bodenpreis, Migration v1/v2→v3, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter
   Einträge, Undo/Redo, CSV/SVG/XLSX-Export.
-- `npm run test:e2e` – 11 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
+- `npm run test:e2e` – 13 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
   Aktualisierung von Karte/Preis/Summen und Undo/Redo, Drag mit Fangraster, Zoom ändert keine Daten, Vorlage
   platzieren + Autosave nach Neuladen, ungültiger Import, JSON-Export/Re-Import, Umfriedung umschalten,
-  Zonenertrag + Kosten nach Bauphase + neue Bauphase, Bodenpreis direkt eingeben, Pacht aus Bodenpreis.
+  Zonenertrag + Kosten nach Bauphase + neue Bauphase, Bodenpreis direkt eingeben, Pacht aus Bodenpreis,
+  Sortierung der Gebäudeliste, eigener Gebäudetyp mit Vermietung und Reiter Vermietung.
 
 ---
 

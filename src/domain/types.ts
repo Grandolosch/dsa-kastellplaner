@@ -130,6 +130,17 @@ export interface Building {
   capacity: Capacity;
   householdId?: string;
   note: string;
+  /** Vermietung (Planungsannahme, keine DSA-Regel); fehlt = nicht vermietet */
+  rental?: BuildingRental;
+}
+
+/** Mietertrag eines Gebäudes; „proRechtschritt“ bezieht sich auf die Nutzfläche aller Geschosse */
+export interface BuildingRental {
+  mode: 'keine' | 'pauschal' | 'proRechtschritt';
+  amountD: number;
+  period: 'jahr' | 'monat';
+  /** Mieter / Nutzung */
+  note: string;
 }
 
 export type BuildingTemplate = Omit<Building, 'x' | 'y' | 'status'> & { status: BuildingStatus };

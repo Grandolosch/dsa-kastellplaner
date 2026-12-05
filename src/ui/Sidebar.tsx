@@ -3,7 +3,8 @@ import { useStore, isSelected } from '../state/store';
 import { buildingCost } from '../rules/costs';
 import { formatD, formatNum } from './format';
 import { categoryColor, categoryLabel } from './colors';
-import { findFreeSpot, instantiateTemplate } from '../state/operations';
+import { createTemplate, findFreeSpot } from '../state/operations';
+import { usePlaceTemplate } from './usePlaceTemplate';
 import { newId } from '../domain/defaults';
 import { BUILDING_STATUSES } from '../domain/types';
 
@@ -24,21 +25,7 @@ export function Sidebar() {
   const firstPhase = p.phases[0]?.name ?? 'Kastell';
   const center = { x: Math.round(p.site.width / 2), y: Math.round(p.site.depth / 2) };
 
-  const placeTemplate = (tplId: string) => {
-    const tpl = p.templates.find((t) => t.id === tplId)!;
-    // Vorschlag: zuerst im Kastell, sonst in der Vicus-Reserve suchen
-    const reserve = p.zones.find((z) => z.kind === 'reserve');
-    const size = { width: tpl.width, depth: tpl.depth };
-    const spot =
-      findFreeSpot(p, size, { x: 0, y: 0, width: p.site.width, depth: p.site.depth }) ??
-      (reserve ? findFreeSpot(p, size, reserve) : null);
-    const id = newId('building');
-    update((d) => void instantiateTemplate(d, tplId, spot ?? undefined, {}, id));
-    {
-      select({ kind: 'building', id });
-      notify(`${tpl.name} platziert${spot ? '' : ' (kein freier Platz gefunden – bitte verschieben)'}.`);
-    }
-  };
+  const placeTemplate = usePlaceTemplate();
 
   return (
     <aside className="sidebar" aria-label="Gebäudekatalog und Werkzeuge">
@@ -96,14 +83,28 @@ export function Sidebar() {
       </ul>
 
       <details className="section" open>
-        <summary>Vorlagen ({p.templates.length})</summary>
-        <p className="muted small">Vorlagen kosten nichts, bis sie platziert werden.</p>
+        <summary>Gebäudetypen ({p.templates.length})</summary>
+        <p className="muted small">Eigene Typen kosten nichts, bis sie platziert werden. Name anklicken zum Bearbeiten.</p>
+        <button
+          className="full"
+          onClick={() => {
+            const id = newId('tpl');
+            update((d) => void createTemplate(d, id));
+            select({ kind: 'template', id });
+            notify('Neuer Gebäudetyp angelegt – rechts Maße, Bauweise und Ausstattung festlegen, dann platzieren.');
+          }}
+          data-testid="new-type"
+        >
+          + Neuer Gebäudetyp
+        </button>
         <ul className="templates">
           {p.templates.map((t) => (
-            <li key={t.id}>
-              <span title={t.note}>{t.name}</span>
+            <li key={t.id} className={isSelected(selection, 'template', t.id) ? 'selected' : ''}>
+              <button className="link tpl-name" title={`${t.name} bearbeiten${t.note ? ` – ${t.note}` : ''}`} onClick={() => select({ kind: 'template', id: t.id })} data-testid={`edit-${t.id}`}>
+                {t.name}
+              </button>
               <span className="muted small">{formatNum(t.width * t.depth)} RS</span>
-              <button onClick={() => placeTemplate(t.id)} title="Instanz platzieren (neue ID)" data-testid={`place-${t.id}`}>
+              <button onClick={() => placeTemplate(t.id)} title="Als neues Gebäude in den Plan setzen" data-testid={`place-${t.id}`}>
                 Platzieren
               </button>
             </li>

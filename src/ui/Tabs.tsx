@@ -7,15 +7,19 @@ import { PopulationTab } from './PopulationTab';
 import { RulesTab } from './RulesTab';
 import { IssueList } from './IssueList';
 import { ProjectsTab } from './ProjectsTab';
+import { RentalTab } from './RentalTab';
 import { NumberField, TextField } from './controls';
 import { newId } from '../domain/defaults';
 import { useCreatePhase } from './PhaseSelect';
+import { useSort } from './sortable';
+import { buildingAnnualRentD } from '../rules/income';
 
 const TABS = [
   ['gebaeude', 'Gebäudeliste'],
   ['kosten', 'Kosten'],
   ['bevoelkerung', 'Bevölkerung'],
   ['phasen', 'Bauphasen'],
+  ['vermietung', 'Vermietung'],
   ['regeln', 'Regelpreise'],
   ['pruefung', 'Prüfprotokoll'],
   ['projekte', 'Projekte'],
@@ -49,6 +53,7 @@ export function BottomTabs() {
         {tab === 'kosten' && <CostsTab />}
         {tab === 'bevoelkerung' && <PopulationTab />}
         {tab === 'phasen' && <PhasesTab />}
+        {tab === 'vermietung' && <RentalTab />}
         {tab === 'regeln' && <RulesTab />}
         {tab === 'pruefung' && <IssueList issues={derived.issues} />}
         {tab === 'projekte' && <ProjectsTab />}
@@ -60,72 +65,94 @@ export function BottomTabs() {
 function BuildingTable() {
   const { project: p, derived, selection, select } = useStore();
   const d = (s: number) => formatNum(Math.round(sToD(s, p.rules) * 100) / 100);
-  let sumArea = 0;
+  const rows = p.buildings.map((b) => ({ b, c: buildingCost(b, p.rules, p.variants), rentD: buildingAnnualRentD(b, p) }));
+  type Row = (typeof rows)[number];
+  const { sort, th } = useSort<Row>({
+    name: (r) => r.b.name,
+    cat: (r) => categoryLabel(r.b.category),
+    status: (r) => r.b.status,
+    phase: (r) => p.phases.findIndex((x) => x.name === r.b.phase),
+    x: (r) => r.b.x,
+    y: (r) => r.b.y,
+    size: (r) => r.b.width * r.b.depth,
+    area: (r) => r.c.totalArea,
+    floors: (r) => r.b.floors.map((f) => f.material).join(' / '),
+    shell: (r) => r.c.shellS,
+    furn: (r) => r.c.furnitureS,
+    roof: (r) => r.c.roofS,
+    win: (r) => r.c.windowsS,
+    base: (r) => r.c.basementS,
+    heat: (r) => r.c.heatingS,
+    oriel: (r) => r.c.orielsS,
+    extra: (r) => r.c.extrasS,
+    rent: (r) => r.rentD || null,
+    total: (r) => r.c.totalD,
+  });
+  const sumArea = rows.filter((r) => r.b.status !== 'abgewählt').reduce((a, r) => a + r.c.totalArea, 0);
   return (
     <div className="table-wrap">
       <table className="grid" data-testid="building-table">
         <thead>
           <tr>
-            <th>Name</th>
-            <th>Typ</th>
-            <th>Status</th>
-            <th>Phase</th>
-            <th className="num">X</th>
-            <th className="num">Y</th>
-            <th className="num">B × T</th>
-            <th className="num">Fläche</th>
-            <th>Geschosse</th>
-            <th className="num">Rohbau</th>
-            <th className="num">Möbel</th>
-            <th className="num">Dach</th>
-            <th className="num">Fenster</th>
-            <th className="num">Keller</th>
-            <th className="num">Heizung</th>
-            <th className="num">Erker</th>
-            <th className="num">Sonst.</th>
-            <th className="num">Summe (D)</th>
+            {th('name', 'Name')}
+            {th('cat', 'Typ')}
+            {th('status', 'Status')}
+            {th('phase', 'Phase', undefined, 'Sortiert nach Reihenfolge der Bauphasen')}
+            {th('x', 'X', 'num')}
+            {th('y', 'Y', 'num')}
+            {th('size', 'B × T', 'num', 'Sortiert nach Grundfläche')}
+            {th('area', 'Fläche', 'num')}
+            {th('floors', 'Geschosse')}
+            {th('shell', 'Rohbau', 'num')}
+            {th('furn', 'Möbel', 'num')}
+            {th('roof', 'Dach', 'num')}
+            {th('win', 'Fenster', 'num')}
+            {th('base', 'Keller', 'num')}
+            {th('heat', 'Heizung', 'num')}
+            {th('oriel', 'Erker', 'num')}
+            {th('extra', 'Sonst.', 'num')}
+            {th('rent', 'Miete/Jahr', 'num', 'Mietertrag pro Jahr (Planungsannahme)')}
+            {th('total', 'Summe (D)', 'num')}
           </tr>
         </thead>
         <tbody>
-          {p.buildings.map((b) => {
-            const c = buildingCost(b, p.rules, p.variants);
-            if (b.status !== 'abgewählt') sumArea += c.totalArea;
-            return (
-              <tr
-                key={b.id}
-                className={`${isSelected(selection, 'building', b.id) ? 'selected' : ''} ${b.status}`}
-                onClick={() => select({ kind: 'building', id: b.id })}
-                tabIndex={0}
-                onKeyDown={(e) => e.key === 'Enter' && select({ kind: 'building', id: b.id })}
-                data-testid={`row-${b.id}`}
-              >
-                <td>{b.parentId ? '↳ ' : ''}{b.name}</td>
-                <td>{categoryLabel(b.category)}</td>
-                <td>{b.status}</td>
-                <td>{b.phase}</td>
-                <td className="num">{formatNum(b.x)}</td>
-                <td className="num">{formatNum(b.y)}</td>
-                <td className="num">{formatNum(b.width)} × {formatNum(b.depth)}</td>
-                <td className="num">{formatNum(c.totalArea)}</td>
-                <td>{b.floors.map((f) => f.material).join(' / ')}</td>
-                <td className="num">{d(c.shellS)}</td>
-                <td className="num">{d(c.furnitureS)}</td>
-                <td className="num">{d(c.roofS)}</td>
-                <td className="num">{d(c.windowsS)}</td>
-                <td className="num">{d(c.basementS)}</td>
-                <td className="num">{d(c.heatingS)}</td>
-                <td className="num">{d(c.orielsS)}</td>
-                <td className="num">{d(c.extrasS)}</td>
-                <td className="num strong" data-testid={`row-cost-${b.id}`}>{formatD(c.totalD)}</td>
-              </tr>
-            );
-          })}
+          {sort(rows).map(({ b, c, rentD }) => (
+            <tr
+              key={b.id}
+              className={`${isSelected(selection, 'building', b.id) ? 'selected' : ''} ${b.status}`}
+              onClick={() => select({ kind: 'building', id: b.id })}
+              tabIndex={0}
+              onKeyDown={(e) => e.key === 'Enter' && select({ kind: 'building', id: b.id })}
+              data-testid={`row-${b.id}`}
+            >
+              <td>{b.parentId ? '↳ ' : ''}{b.name}{b.rental && b.rental.mode !== 'keine' && <span className="tag rent" title="zur Vermietung markiert">Miete</span>}</td>
+              <td>{categoryLabel(b.category)}</td>
+              <td>{b.status}</td>
+              <td>{b.phase}</td>
+              <td className="num">{formatNum(b.x)}</td>
+              <td className="num">{formatNum(b.y)}</td>
+              <td className="num">{formatNum(b.width)} × {formatNum(b.depth)}</td>
+              <td className="num">{formatNum(c.totalArea)}</td>
+              <td>{b.floors.map((f) => f.material).join(' / ')}</td>
+              <td className="num">{d(c.shellS)}</td>
+              <td className="num">{d(c.furnitureS)}</td>
+              <td className="num">{d(c.roofS)}</td>
+              <td className="num">{d(c.windowsS)}</td>
+              <td className="num">{d(c.basementS)}</td>
+              <td className="num">{d(c.heatingS)}</td>
+              <td className="num">{d(c.orielsS)}</td>
+              <td className="num">{d(c.extrasS)}</td>
+              <td className="num">{rentD > 0 ? formatD(rentD) : ''}</td>
+              <td className="num strong" data-testid={`row-cost-${b.id}`}>{formatD(c.totalD)}</td>
+            </tr>
+          ))}
         </tbody>
         <tfoot>
           <tr>
             <td colSpan={7}>Summe aktive Gebäude</td>
             <td className="num">{formatNum(sumArea)}</td>
             <td colSpan={9} />
+            <td className="num">{derived.income.buildingsD > 0 ? formatD(derived.income.buildingsD) : ''}</td>
             <td className="num strong" data-testid="table-buildings-total">{formatD(derived.summary.buildingsD)}</td>
           </tr>
         </tfoot>
@@ -141,6 +168,30 @@ function CostsTab() {
   const [view, setView] = useState<'phase' | 'group'>('phase');
   const groups: CostGroup[] = ['Gebäude', 'Infrastruktur', 'Grundstück'];
   const createPhase = useCreatePhase();
+  type Line = (typeof derived.lines)[number];
+  const lineSort = useSort<Line>({
+    group: (l) => groups.indexOf(l.group),
+    label: (l) => l.label,
+    phase: (l) => p.phases.findIndex((x) => x.name === l.phase),
+    status: (l) => l.status,
+    qty: (l) => l.quantity,
+    unit: (l) => l.unit,
+    price: (l) => l.unitPriceS,
+    amount: (l) => l.amountS,
+    source: (l) => l.source,
+  });
+  type Ph = (typeof s.byPhase)[number];
+  const phaseSort = useSort<Ph>({
+    phase: (x) => s.byPhase.indexOf(x),
+    b: (x) => x.buildingsD,
+    i: (x) => x.infrastructureD,
+    l: (x) => x.landD,
+    t: (x) => x.totalD,
+    r: (x) => x.withReserveD,
+    c: (x) => x.cumulativeD,
+    paid: (x) => x.paidD,
+    open: (x) => Math.max(0, x.totalD - x.paidD),
+  });
   const lineRow = (l: (typeof derived.lines)[number]) => (
     <tr key={l.id} onClick={() => l.refId && l.group === 'Gebäude' && select({ kind: 'building', id: l.refId })}>
       <td>{l.group}</td>
@@ -169,14 +220,14 @@ function CostsTab() {
             <tr><td>davon geplant</td><td>{formatD(s.plannedD)}</td></tr>
           </tbody>
         </table>
-        <h4>Erträge aus Zonen (Planungsannahme)</h4>
-        {inc.zones.length === 0 ? (
-          <p className="muted small">Noch keine Erträge erfasst. Zone in der Karte anklicken und unter „Ertragswert“ z. B. eine Untervermietung eintragen.</p>
+        <h4>Erträge aus Zonen und Vermietung (Planungsannahme)</h4>
+        {inc.items.length === 0 ? (
+          <p className="muted small">Noch keine Erträge erfasst. Zone oder Gebäude anklicken und unter „Ertragswert“ bzw. „Vermietung“ einen Betrag eintragen.</p>
         ) : (
           <table className="mini" data-testid="income-summary">
             <tbody>
-              {inc.zones.map((z) => (
-                <tr key={z.id} onClick={() => select({ kind: 'zone', id: z.id })}><td>{z.name}</td><td>{formatD(z.annualD)}/Jahr</td></tr>
+              {inc.items.map((z) => (
+                <tr key={z.id} onClick={() => select({ kind: z.kind, id: z.id })}><td>{z.kind === 'building' ? '🏠 ' : ''}{z.name}</td><td>{formatD(z.annualD)}/Jahr</td></tr>
               ))}
               <tr className="sum"><td>Summe pro Jahr</td><td data-testid="income-total">{formatD(inc.annualD)}</td></tr>
               {inc.paybackYears !== null && <tr><td>Kosten (ohne Reserve) gedeckt nach</td><td>{formatNum(Math.round(inc.paybackYears * 10) / 10)} Jahren</td></tr>}
@@ -211,10 +262,20 @@ function CostsTab() {
         {view === 'phase' && (
           <table className="grid" data-testid="phase-cost-table">
             <thead>
-              <tr><th>Bauphase</th><th className="num">Gebäude</th><th className="num">Infrastruktur</th><th className="num">Grundstück</th><th className="num">Summe</th><th className="num">mit Reserve</th><th className="num">kumuliert</th><th className="num">bezahlt</th><th className="num">offen</th></tr>
+              <tr>
+                {phaseSort.th('phase', 'Bauphase')}
+                {phaseSort.th('b', 'Gebäude', 'num')}
+                {phaseSort.th('i', 'Infrastruktur', 'num')}
+                {phaseSort.th('l', 'Grundstück', 'num')}
+                {phaseSort.th('t', 'Summe', 'num')}
+                {phaseSort.th('r', 'mit Reserve', 'num')}
+                {phaseSort.th('c', 'kumuliert', 'num')}
+                {phaseSort.th('paid', 'bezahlt', 'num')}
+                {phaseSort.th('open', 'offen', 'num')}
+              </tr>
             </thead>
             <tbody>
-              {s.byPhase.map((ph) => (
+              {phaseSort.sort(s.byPhase).map((ph) => (
                 <tr key={ph.phase}>
                   <td>{ph.phase}</td>
                   <td className="num">{formatD(ph.buildingsD)}</td>
@@ -243,17 +304,31 @@ function CostsTab() {
         )}
         <table className="grid" data-testid="cost-lines">
           <thead>
-            <tr><th>Gruppe</th><th>Position</th><th>Phase</th><th>Status</th><th className="num">Menge</th><th>Einheit</th><th className="num">Preis (S/Einheit)</th><th className="num">Betrag</th><th>Quelle</th></tr>
+            <tr>
+              {lineSort.th('group', 'Gruppe')}
+              {lineSort.th('label', 'Position')}
+              {lineSort.th('phase', 'Phase')}
+              {lineSort.th('status', 'Status')}
+              {lineSort.th('qty', 'Menge', 'num')}
+              {lineSort.th('unit', 'Einheit')}
+              {lineSort.th('price', 'Preis (S/Einheit)', 'num')}
+              {lineSort.th('amount', 'Betrag', 'num')}
+              {lineSort.th('source', 'Quelle')}
+            </tr>
           </thead>
           <tbody>
             {view === 'group'
-              ? groups.flatMap((g) => derived.lines.filter((l) => l.group === g).map(lineRow))
+              ? lineSort.state
+                ? lineSort.sort(derived.lines).map(lineRow)
+                : groups.flatMap((g) => derived.lines.filter((l) => l.group === g).map(lineRow))
               : s.byPhase.flatMap((ph) => {
                   const ls = derived.lines.filter((l) => l.phase === ph.phase);
                   if (ls.length === 0) return [];
+                  // innerhalb jeder Bauphase sortieren; ohne Sortierung nach Kostengruppe
+                  const ordered = lineSort.state ? lineSort.sort(ls) : groups.flatMap((g) => ls.filter((l) => l.group === g));
                   return [
                     <tr key={`h-${ph.phase}`} className="phase-head"><td colSpan={9}><strong>Bauphase: {ph.phase}</strong></td></tr>,
-                    ...groups.flatMap((g) => ls.filter((l) => l.group === g).map(lineRow)),
+                    ...ordered.map(lineRow),
                     <tr key={`s-${ph.phase}`} className="sum"><td colSpan={7}>Zwischensumme {ph.phase}</td><td className="num">{formatD(ph.totalD)}</td><td /></tr>,
                   ];
                 })}

@@ -1,3 +1,4 @@
+import { useSort } from './sortable';
 import { useStore } from '../state/store';
 import { getRuleValue, LAND_META, RULE_META, setRuleValue, SOURCE_RULES, VARIANT_INFO } from '../rules/source';
 import { NumberField, SelectField } from './controls';
@@ -6,6 +7,14 @@ import { LAND_TYPES, type RuleVariants } from '../domain/types';
 
 export function RulesTab() {
   const { project: p, update } = useStore();
+  const rs = useSort<(typeof RULE_META)[number]>({
+    label: (m) => m.label,
+    unit: (m) => m.unit,
+    orig: (m) => getRuleValue(SOURCE_RULES, m.path),
+    kind: (m) => (getRuleValue(p.rules, m.path) !== getRuleValue(SOURCE_RULES, m.path) ? 'Override' : m.kind),
+    page: (m) => m.page,
+    note: (m) => m.note,
+  });
   return (
     <div className="rules">
       <div className="rules-variants">
@@ -48,10 +57,19 @@ export function RulesTab() {
       <div className="table-wrap">
         <table className="grid" data-testid="rules-table">
           <thead>
-            <tr><th>Regel</th><th className="num">Wert</th><th>Einheit</th><th className="num">Original</th><th>Art</th><th>Seite</th><th>Anmerkung</th><th /></tr>
+            <tr>
+              {rs.th('label', 'Regel')}
+              <th className="num" title="Während der Eingabe nicht sortierbar">Wert</th>
+              {rs.th('unit', 'Einheit')}
+              {rs.th('orig', 'Original', 'num')}
+              {rs.th('kind', 'Art')}
+              {rs.th('page', 'Seite')}
+              {rs.th('note', 'Anmerkung')}
+              <th />
+            </tr>
           </thead>
           <tbody>
-            {RULE_META.map((m) => {
+            {rs.sort(RULE_META).map((m) => {
               const cur = getRuleValue(p.rules, m.path);
               const orig = getRuleValue(SOURCE_RULES, m.path);
               const changed = cur !== orig;

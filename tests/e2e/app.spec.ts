@@ -154,3 +154,37 @@ test('Zone: Pacht aus geschätztem Bodenpreis', async ({ page }) => {
   await expect(page.getByTestId('zone-income-year')).toHaveText('120,00 D');
   await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
 });
+
+test('Gebäudeliste nach Spalte sortieren', async ({ page }) => {
+  await fresh(page);
+  const firstName = () => page.getByTestId('building-table').locator('tbody tr').first().locator('td').first();
+  await page.getByTestId('sort-total').click();
+  const asc = await firstName().textContent();
+  await page.getByTestId('sort-total').click();
+  const desc = await firstName().textContent();
+  expect(asc).not.toBe(desc);
+  await expect(page.getByTestId('building-table').locator('th.sorted')).toHaveCount(1);
+  // Summe bleibt unabhängig von der Sortierung
+  await expect(page.getByTestId('table-buildings-total')).toHaveText('31.050,00 D');
+});
+
+test('Eigenen Gebäudetyp anlegen, platzieren und vermieten; Reiter Vermietung', async ({ page }) => {
+  await fresh(page);
+  await page.getByTestId('new-type').click();
+  await page.getByTestId('b-name').fill('Taverne');
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D'); // Typ kostet nichts
+  await page.getByTestId('b-rental').check();
+  await page.getByTestId('b-rental-amount').fill('40');
+  await page.getByTestId('tpl-place').click();
+  await expect(page.getByTestId('building-editor')).toContainText('Taverne');
+  await expect(page.getByTestId('b-rental-year')).toHaveText('40,00 D');
+  await expect(page.getByTestId('header-total')).not.toHaveText('34.832,00 D');
+
+  await page.getByTestId('tab-vermietung').click();
+  await expect(page.getByTestId('rental-table')).toContainText('Taverne');
+  await expect(page.getByTestId('rental-total')).toHaveText('40,00 D');
+  // weiteres Gebäude über den Reiter markieren
+  await page.getByTestId('rental-add').selectOption({ label: 'Lagerhaus 1' });
+  await page.getByTestId('b-rental-amount').fill('10');
+  await expect(page.getByTestId('rental-total')).toHaveText('50,00 D');
+});

@@ -39,6 +39,10 @@ export function Inspector() {
       return <ZoneEditor id={sel.id} />;
     case 'road':
       return <RoadEditor id={sel.id} />;
+    case 'template': {
+      const t = p.templates.find((x) => x.id === sel.id);
+      return t ? <BuildingEditor key={t.id} b={{ ...t, x: 0, y: 0 }} kind="template" /> : <Overview />;
+    }
   }
 }
 
@@ -61,7 +65,7 @@ function Overview() {
           <tr className="sum"><td>Budget</td><td>{formatD(s.budgetD)}</td></tr>
           {derived.income.annualD > 0 && (
             <>
-              <tr><td>Erträge aus Zonen pro Jahr</td><td>{formatD(derived.income.annualD)}</td></tr>
+              <tr><td>Erträge (Zonen und Vermietung) pro Jahr</td><td>{formatD(derived.income.annualD)}</td></tr>
               <tr><td>Kosten gedeckt nach</td><td>{formatNum(Math.round(derived.income.paybackYears! * 10) / 10)} Jahren</td></tr>
             </>
           )}

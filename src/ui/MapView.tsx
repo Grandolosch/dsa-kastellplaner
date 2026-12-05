@@ -660,7 +660,7 @@ function BuildingShape({
       data-testid={`building-${b.id}`}
       data-building-name={b.name}
     >
-      <title>{`${b.name} – ${formatNum(r.width)} × ${formatNum(r.depth)} Schritt (${b.status})`}</title>
+      <title>{`${b.name} – ${formatNum(r.width)} × ${formatNum(r.depth)} Schritt (${b.status})${b.rental && b.rental.mode !== 'keine' ? ' – zur Vermietung' : ''}`}</title>
       <rect
         x={r.x}
         y={r.y}
@@ -681,6 +681,12 @@ function BuildingShape({
         </text>
       )}
       <circle cx={door.x} cy={door.y} r={2.5 * px} fill="var(--line)" pointerEvents="none" />
+      {b.rental && b.rental.mode !== 'keine' && (
+        <g pointerEvents="none" className="rent-badge">
+          <circle cx={r.x + 7 * px} cy={r.y + 7 * px} r={5 * px} fill="var(--rent)" stroke="var(--line)" strokeWidth={px} />
+          <text x={r.x + 7 * px} y={r.y + 7 * px + 2.6 * px} fontSize={7 * px} textAnchor="middle" fontWeight={700}>M</text>
+        </g>
+      )}
     </g>
   );
 }
@@ -761,6 +767,9 @@ function useMapLabels(
     p.buildings.forEach((b, i) => {
       const r = footprintRect(b);
       shapes.push({ id: b.id, z: 5 + i * 1e-4, box: toBox(r) });
+      if (b.rental && b.rental.mode !== 'keine') {
+        shapes.push({ id: `${b.id}:badge-rent`, z: 5 + i * 1e-4 + 5e-5, box: { x: r.x, y: r.y, w: 13 * px, h: 13 * px } });
+      }
       if (b.floors.length > 1) {
         const bw = fontSize * 0.8 * 2 + 4 * px;
         shapes.push({ id: `${b.id}:badge`, z: 5 + i * 1e-4 + 5e-5, box: { x: r.x + r.width - 2 * px - bw, y: r.y, w: bw, h: badgeH } });
@@ -782,7 +791,7 @@ function useMapLabels(
     for (const b of p.buildings) {
       const owner = toBox(footprintRect(b));
       const z = zOf(b.id);
-      const avoid = shapes.filter((sh) => (sh.z > z || sh.id === `${b.id}:badge`) && sh.id !== b.id && intersects(sh.box, owner)).map((sh) => sh.box);
+      const avoid = shapes.filter((sh) => (sh.z > z || sh.id.startsWith(`${b.id}:badge`)) && sh.id !== b.id && intersects(sh.box, owner)).map((sh) => sh.box);
       reqs.push({
         id: b.id,
         className: 'building-label',

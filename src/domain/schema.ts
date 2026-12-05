@@ -37,6 +37,14 @@ const buildingBase = {
   capacity: z.object({ soldiers: nn, weibel: nn, captains: nn }),
   householdId: z.string().optional(),
   note: z.string(),
+  rental: z
+    .object({
+      mode: z.enum(['keine', 'pauschal', 'proRechtschritt']),
+      amountD: nn,
+      period: z.enum(['jahr', 'monat']),
+      note: z.string(),
+    })
+    .optional(),
 };
 
 const building = z.object({ ...buildingBase, x: n, y: n });

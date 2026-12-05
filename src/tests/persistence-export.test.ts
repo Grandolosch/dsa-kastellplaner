@@ -145,7 +145,7 @@ describe('Exporte', () => {
     const ExcelJS = (await import('exceljs')).default;
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buf);
-    expect(wb.worksheets.map((w) => w.name)).toEqual(['Zusammenfassung', 'Gebäude', 'Kostenpositionen', 'Zonen und Erträge', 'Infrastruktur', 'Regelpreise', 'Bevölkerung', 'Prüfprotokoll']);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['Zusammenfassung', 'Gebäude', 'Kostenpositionen', 'Vermietung und Erträge', 'Infrastruktur', 'Regelpreise', 'Bevölkerung', 'Prüfprotokoll']);
     expect(wb.getWorksheet('Gebäude')!.rowCount).toBe(26);
     const total = wb.getWorksheet('Zusammenfassung')!.getRow(7).getCell(2).value;
     expect(total).toBeCloseTo(34832);

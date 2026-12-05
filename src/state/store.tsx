@@ -18,6 +18,7 @@ export type SelectionKind =
   | 'parcel'
   | 'zone'
   | 'road'
+  | 'template'
   | 'site';
 
 export interface SelectionItem {

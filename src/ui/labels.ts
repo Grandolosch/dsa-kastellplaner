@@ -153,7 +153,8 @@ function candidates(req: LabelRequest, area: Box, w: number, h: number, pad: num
   const bottom = area.y + area.h - h / 2;
   switch (req.placement) {
     case 'center':
-      return [{ cx, cy }];
+      // Mitte bevorzugt; weicht bei Hindernissen (z. B. Markierungen) innerhalb der Form aus
+      return [{ cx, cy }, { cx, cy: bottom }, { cx: right, cy }, { cx, cy: top }, { cx: left, cy }, { cx: right, cy: bottom }];
     case 'corners':
       return [
         { cx: left, cy: top },

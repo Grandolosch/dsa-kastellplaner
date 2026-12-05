@@ -1,3 +1,4 @@
+import { useSort } from './sortable';
 import { useState } from 'react';
 import { useStore } from '../state/store';
 import { deleteStoredProject, listProjects, loadStoredProject, saveProject } from '../state/storage';
@@ -6,6 +7,7 @@ import { newId } from '../domain/defaults';
 
 export function ProjectsTab() {
   const { project, replace, notify } = useStore();
+  const ps = useSort<ReturnType<typeof listProjects>[number]>({ name: (e) => e.name, date: (e) => new Date(e.updatedAt).getTime() });
   const [, force] = useState(0);
   const entries = listProjects();
   const refresh = () => force((x) => x + 1);
@@ -47,9 +49,9 @@ export function ProjectsTab() {
         </button>
       </div>
       <table className="grid">
-        <thead><tr><th>Projekt</th><th>Zuletzt gespeichert</th><th /></tr></thead>
+        <thead><tr>{ps.th('name', 'Projekt')}{ps.th('date', 'Zuletzt gespeichert')}<th /></tr></thead>
         <tbody>
-          {entries.map((e) => (
+          {ps.sort(entries).map((e) => (
             <tr key={e.id} className={e.id === project.id ? 'selected' : ''}>
               <td>{e.name}{e.id === project.id ? ' (geöffnet)' : ''}</td>
               <td>{new Date(e.updatedAt).toLocaleString('de-DE')}</td>

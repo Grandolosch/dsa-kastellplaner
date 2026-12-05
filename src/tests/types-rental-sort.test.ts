@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { produce } from 'immer';
+import { createStartProject, EXPECTED } from '../data/startProject';
+import { buildingCost, costLines, summarize } from '../rules/costs';
+import { buildingAnnualRentD, incomeSummary } from '../rules/income';
+import { applyTemplateToInstances, createTemplate, deleteTemplate, instantiateTemplate, saveAsTemplate } from '../state/operations';
+import { loadProject } from '../domain/migrate';
+import { sortRows } from '../ui/sortable';
+
+describe('Vermietung von Gebäuden', () => {
+  it('pauschal, je Rechtschritt Nutzfläche, monatlich; abgewählt zählt nicht', () => {
+    const p0 = createStartProject();
+    const b0 = p0.buildings[0];
+    const area = buildingCost(b0, p0.rules, p0.variants).totalArea;
+    const p = produce(p0, (d) => void (d.buildings[0].rental = { mode: 'proRechtschritt', amountD: 0.1, period: 'jahr', note: 'Händler' }));
+    expect(buildingAnnualRentD(p.buildings[0], p)).toBeCloseTo(area * 0.1, 6);
+    const m = produce(p, (d) => void (d.buildings[0].rental = { mode: 'pauschal', amountD: 5, period: 'monat', note: '' }));
+    expect(buildingAnnualRentD(m.buildings[0], m)).toBe(60);
+    const s = summarize(m, costLines(m));
+    const inc = incomeSummary(m, s.totalD);
+    expect(inc.buildingsD).toBe(60);
+    expect(inc.annualD).toBe(60);
+    expect(s.totalD).toBeCloseTo(EXPECTED.totalD, 6); // Baukosten unverändert
+    const off = produce(m, (d) => void (d.buildings[0].status = 'abgewählt'));
+    expect(buildingAnnualRentD(off.buildings[0], off)).toBe(0);
+  });
+
+  it('Projekt mit Vermietung übersteht Speichern/Laden (Schema)', () => {
+    const p = produce(createStartProject(), (d) => void (d.buildings[2].rental = { mode: 'pauschal', amountD: 12, period: 'jahr', note: 'Schmied' }));
+    const back = loadProject(JSON.parse(JSON.stringify(p)));
+    expect(back.buildings[2].rental?.note).toBe('Schmied');
+  });
+});
+
+describe('Eigene Gebäudetypen', () => {
+  it('neuer Typ kostet nichts, bis er platziert wird', () => {
+    const p0 = createStartProject();
+    const p = produce(p0, (d) => void createTemplate(d, 'tpl-x', 'Taverne'));
+    expect(p.templates.some((t) => t.id === 'tpl-x' && t.name === 'Taverne')).toBe(true);
+    expect(summarize(p, costLines(p)).totalD).toBeCloseTo(EXPECTED.totalD, 6);
+    const q = produce(p, (d) => void instantiateTemplate(d, 'tpl-x', { x: 2, y: 2 }, {}, 'b-x'));
+    expect(summarize(q, costLines(q)).totalD).toBeGreaterThan(EXPECTED.totalD);
+    expect(q.buildings.find((b) => b.id === 'b-x')?.templateId).toBe('tpl-x');
+  });
+
+  it('Typänderung auf platzierte Gebäude übertragen; Lage/Name/Phase bleiben', () => {
+    let p = produce(createStartProject(), (d) => {
+      createTemplate(d, 'tpl-x', 'Taverne');
+      instantiateTemplate(d, 'tpl-x', { x: 3, y: 4 }, { name: 'Zum Roten Ochsen', phase: 'Erweiterung' }, 'b-1');
+      instantiateTemplate(d, 'tpl-x', { x: 30, y: 4 }, {}, 'b-2');
+    });
+    p = produce(p, (d) => {
+      const t = d.templates.find((x) => x.id === 'tpl-x')!;
+      t.width = 14;
+      t.floors.push({ material: 'Fachwerk' });
+      t.rental = { mode: 'pauschal', amountD: 30, period: 'jahr', note: '' };
+    });
+    const before = p.buildings.find((b) => b.id === 'b-1')!;
+    expect(before.width).toBe(10);
+    let n = 0;
+    p = produce(p, (d) => void (n = applyTemplateToInstances(d, 'tpl-x')));
+    expect(n).toBe(2);
+    const b1 = p.buildings.find((b) => b.id === 'b-1')!;
+    expect(b1.width).toBe(14);
+    expect(b1.floors).toHaveLength(2);
+    expect(b1.rental?.amountD).toBe(30);
+    expect([b1.x, b1.y, b1.name, b1.phase]).toEqual([3, 4, 'Zum Roten Ochsen', 'Erweiterung']);
+  });
+
+  it('Gebäude als Typ speichern verknüpft das Ausgangsgebäude; Typ löschen lässt Gebäude stehen', () => {
+    const p0 = createStartProject();
+    const src = p0.buildings[0].id;
+    const p = produce(p0, (d) => void saveAsTemplate(d, src, 'tpl-y'));
+    expect(p.buildings[0].templateId).toBe('tpl-y');
+    const q = produce(p, (d) => void deleteTemplate(d, 'tpl-y'));
+    expect(q.templates.some((t) => t.id === 'tpl-y')).toBe(false);
+    expect(q.buildings).toHaveLength(p0.buildings.length);
+  });
+});
+
+describe('Sortierung', () => {
+  const rows = [
+    { n: 'Lagerhaus 10', v: 3 },
+    { n: 'Lagerhaus 2', v: 1 },
+    { n: 'Bad', v: null },
+    { n: 'Ärztehaus', v: 2 },
+  ];
+  const acc = { n: (r: (typeof rows)[number]) => r.n, v: (r: (typeof rows)[number]) => r.v };
+  it('Text deutsch und mit natürlicher Zahlenfolge', () => {
+    expect(sortRows(rows, acc, { key: 'n', dir: 'asc' }).map((r) => r.n)).toEqual(['Ärztehaus', 'Bad', 'Lagerhaus 2', 'Lagerhaus 10']);
+  });
+  it('Zahlen auf- und absteigend, leere Werte immer unten', () => {
+    expect(sortRows(rows, acc, { key: 'v', dir: 'asc' }).map((r) => r.v)).toEqual([1, 2, 3, null]);
+    expect(sortRows(rows, acc, { key: 'v', dir: 'desc' }).map((r) => r.v)).toEqual([3, 2, 1, null]);
+  });
+  it('ohne Sortierung bleibt die Reihenfolge', () => {
+    expect(sortRows(rows, acc, null)).toBe(rows);
+  });
+});
