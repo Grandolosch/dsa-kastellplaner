@@ -174,6 +174,10 @@ Weitere Umsetzungsentscheidungen:
   Kostenreiter, in der Projektübersicht und – auf breiten Bildschirmen – in der Kopfzeile stehen „bereits bezahlt“
   und „noch zu zahlen“ (ohne und mit Reserve), dazu je Bauphase. Zahlungen ohne Zuordnung (z. B. Anzahlungen)
   bleiben im Reiter Bauphasen als „weitere Zahlungen“ möglich. Zahlungen ändern nie die Baukosten.
+- **Straßenart:** Jede Straße hat eine Art: *unbefestigt* (kostenfrei, Standard), *gepflastert* (Pflasterpreis wie
+  Hofpflaster S. 124–125, folgt der Regelvariante; Überschneidungen mit Pflasterflächen werden nur einmal
+  berechnet) oder *eigener Belag* (z. B. Kies, Bohlen) mit eigenem Preis je Rechtschritt (Planungsannahme).
+  Befestigte Straßen haben Bauphase und Status und erscheinen als Kostenposition.
 - **Sortierbare Tabellen:** Gebäudeliste, Kostenpositionen (in der Phasenansicht innerhalb jeder Phase),
   Phasenübersicht, Vermietung, Regelpreise und Projekte lassen sich per Klick auf die Spaltenüberschrift auf-
   und absteigend sortieren; ein dritter Klick stellt die ursprüngliche Reihenfolge her. Bearbeitbare Werte
@@ -193,12 +197,12 @@ Weitere Umsetzungsentscheidungen:
 
 ## Tests
 
-- `npm test` – 78 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
+- `npm test` – 79 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
   Resize, Drehung, Kopie, Regelvarianten, Wehrmauer, keine Umfriedung, Grundstück Dorf/Wildnis/Reserven, Keller,
   Hypokaustum, Tragregeln, Familienhaus/Anbau, Bevölkerungsszenario, Kollisionen/Grenzen, NaN/negative Werte,
   Torüberschneidungen), Kosten je Bauphase, Zonenerträge, direkter Bodenpreis, Migration v1/v2→v3, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter
   Einträge, Undo/Redo, CSV/SVG/XLSX-Export.
-- `npm run test:e2e` – 16 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
+- `npm run test:e2e` – 17 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
   Aktualisierung von Karte/Preis/Summen und Undo/Redo, Drag mit Fangraster, Zoom ändert keine Daten, Vorlage
   platzieren + Autosave nach Neuladen, ungültiger Import, JSON-Export/Re-Import, Umfriedung umschalten,
   Zonenertrag + Kosten nach Bauphase + neue Bauphase, Bodenpreis direkt eingeben, Pacht aus Bodenpreis,

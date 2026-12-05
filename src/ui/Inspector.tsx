@@ -2,7 +2,7 @@ import { useStore, type SelectionItem } from '../state/store';
 import { BuildingEditor } from './BuildingEditor';
 import { CheckField, NumberField, Section, SelectField, TextField } from './controls';
 import { formatArea, formatD, formatLen, formatNum } from './format';
-import { BUILDING_STATUSES, GROUNDS, LAND_TYPES, ORIEL_TYPES, SIDES, DEFAULT_LEASE_RATE } from '../domain/types';
+import { BUILDING_STATUSES, GROUNDS, LAND_TYPES, ORIEL_TYPES, SIDES, DEFAULT_LEASE_RATE, ROAD_SURFACES } from '../domain/types';
 import type { Draft } from 'immer';
 import type { Project } from '../domain/types';
 import { enclosureGeometry, polylineLength, rectArea, sideLength, footprintRect, intersection, unionArea } from '../geometry/geometry';
@@ -515,7 +515,7 @@ function ZoneEditor({ id }: { id: string }) {
 }
 
 function RoadEditor({ id }: { id: string }) {
-  const { project: p, update, select } = useStore();
+  const { project: p, derived, update, select } = useStore();
   const r = p.roads.find((x) => x.id === id);
   if (!r) return null;
   const set = (key: string, f: (x: NonNullable<typeof r>) => void) =>
@@ -525,7 +525,43 @@ function RoadEditor({ id }: { id: string }) {
       <h2>{r.name}</h2>
       <TextField label="Name" value={r.name} onChange={(v) => set('n', (x) => void (x.name = v))} />
       <RectFields r={r} onChange={(k, v) => set(k, (x) => void (x[k] = v))} />
-      <p className="muted small">Straßen sind unbefestigt und kostenfrei; Pflaster separat als Fläche anlegen.</p>
+      <div className="kv"><span>Fläche</span><span>{formatArea(rectArea(r))}</span></div>
+      <SelectField
+        label="Art / Belag"
+        value={r.surface ?? 'unbefestigt'}
+        options={ROAD_SURFACES}
+        onChange={(v) =>
+          set('sf', (x) => {
+            x.surface = v;
+            if (v === 'eigener' && x.priceS === undefined) x.priceS = 0;
+          })
+        }
+        testId="road-surface"
+      />
+      {r.surface === 'eigener' && (
+        <div className="grid2">
+          <TextField label="Belag" value={r.surfaceLabel ?? ''} onChange={(v) => set('sl', (x) => void (x.surfaceLabel = v))} />
+          <NumberField label="Preis" unit="S/Rechtschritt" min={0} value={r.priceS ?? 0} onChange={(v) => set('sp', (x) => void (x.priceS = v))} title="Eigener Preis – keine DSA-Regel (Planungsannahme)" testId="road-price" />
+        </div>
+      )}
+      {r.surface && r.surface !== 'unbefestigt' && (
+        <>
+          <div className="grid2">
+            <PhaseSelect value={r.phase || p.phases[0]?.name || ''} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
+            <SelectField label="Status" value={r.status ?? 'geplant'} options={BUILDING_STATUSES} onChange={(v) => set('st', (x) => void (x.status = v))} />
+          </div>
+          <div className="kv">
+            <span>Kosten Belag</span>
+            <span data-testid="road-cost">{formatD(sToD(derived.lines.find((l) => l.id === `road-${r.id}`)?.amountS ?? 0, p.rules))}</span>
+          </div>
+          <p className="muted small">
+            {r.surface === 'gepflastert'
+              ? 'Pflasterpreis wie Hofpflaster (S. 124–125, Regelvariante unter Regelpreise). Überschneidungen mit Pflasterflächen werden nur einmal berechnet.'
+              : 'Eigener Belag: Preis ist eine Planungsannahme, keine DSA-Regel.'}
+          </p>
+        </>
+      )}
+      {(r.surface ?? 'unbefestigt') === 'unbefestigt' && <p className="muted small">Unbefestigte Straßen kosten nichts.</p>}
       <button className="danger" onClick={() => { update((d) => { d.roads = d.roads.filter((x) => x.id !== id); }); select(null); }}>Löschen</button>
     </div>
   );

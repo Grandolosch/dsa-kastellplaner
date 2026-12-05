@@ -242,9 +242,25 @@ export interface Infrastructure {
   extrasPhase?: string;
 }
 
+export type RoadSurface = 'unbefestigt' | 'gepflastert' | 'eigener';
+export const ROAD_SURFACES: { value: RoadSurface; label: string }[] = [
+  { value: 'unbefestigt', label: 'unbefestigt (kostenfrei)' },
+  { value: 'gepflastert', label: 'gepflastert (Pflasterpreis S. 124–125)' },
+  { value: 'eigener', label: 'eigener Belag (z. B. Kies, Bohlen) – eigener Preis' },
+];
+
 export interface Road extends Rect {
   id: string;
   name: string;
+  /** Belag; fehlt = unbefestigt (kostenfrei) */
+  surface?: RoadSurface;
+  /** Nur „eigener“: Bezeichnung des Belags, z. B. „Kies“ */
+  surfaceLabel?: string;
+  /** Nur „eigener“: Preis in Silbertaler je Rechtschritt (Planungsannahme) */
+  priceS?: number;
+  /** Bauphase/Status des Belags (nur bei kostenpflichtigem Belag relevant) */
+  phase?: string;
+  status?: BuildingStatus;
 }
 
 export type ZoneKind = 'zone' | 'reserve';

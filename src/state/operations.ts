@@ -274,6 +274,12 @@ export function setObjectPhaseStatus(p: Project, id: string, field: 'phase' | 's
     inf.sewerSegments,
     p.parcels as unknown as { id: string; phase: string }[],
   ];
+  const road = p.roads.find((x) => x.id === id);
+  if (road) {
+    if (field === 'phase') road.phase = value;
+    else road.status = value as Building['status'];
+    return true;
+  }
   for (const list of lists) {
     const o = list.find((x) => x.id === id);
     if (!o) continue;

@@ -95,7 +95,10 @@ export function renderPlanSvg(p: Project, opt: SvgOptions): { svg: string; width
         (opt.labels ? `<text x="${z.x + 1}" y="${z.y + 2.5}" font-size="${f}" fill="#6b6b5e">${esc(z.name)}</text>` : ''));
   parts.push(`<rect x="0" y="0" width="${p.site.width}" height="${p.site.depth}" fill="#f7f5ee" stroke="#555" stroke-width="0.2"/>`);
   for (const pa of p.parcels) parts.push(`<rect x="${pa.x}" y="${pa.y}" width="${pa.width}" height="${pa.depth}" fill="${pa.purchased ? '#f3ecd9' : 'none'}" stroke="#a08a5a" stroke-width="0.2" stroke-dasharray="0.8 0.5"/>`);
-  for (const r of p.roads) parts.push(`<rect x="${r.x}" y="${r.y}" width="${r.width}" height="${r.depth}" fill="#e3ddcc"/>`);
+  for (const r of p.roads) {
+    const fill = r.surface === 'gepflastert' ? '#c9c1ad' : r.surface === 'eigener' ? '#d6c9a3' : '#e3ddcc';
+    parts.push(`<rect x="${r.x}" y="${r.y}" width="${r.width}" height="${r.depth}" fill="${fill}"/>`);
+  }
   for (const pv of p.infrastructure.paving) if (pv.status !== 'abgewählt') parts.push(`<rect x="${pv.x}" y="${pv.y}" width="${pv.width}" height="${pv.depth}" fill="#cfc8b6" stroke="#9c9480" stroke-width="0.15"/>`);
   // Umfriedung mit Toröffnungen
   const enc = p.infrastructure.enclosure;

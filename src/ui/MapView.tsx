@@ -324,6 +324,10 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
           <pattern id="grid-major" width={majorGrid} height={majorGrid} patternUnits="userSpaceOnUse">
             <path d={`M ${majorGrid} 0 L 0 0 0 ${majorGrid}`} fill="none" stroke="var(--grid-major)" strokeWidth={px} />
           </pattern>
+          <pattern id="cobble" width={2} height={2} patternUnits="userSpaceOnUse">
+            <rect width={2} height={2} fill="var(--road-paved)" />
+            <path d="M0 1 H2 M1 0 V1 M0 1 V2" stroke="var(--paving-line)" strokeWidth={0.12} fill="none" />
+          </pattern>
           <pattern id="hatch" width={4} height={4} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <line x1="0" y1="0" x2="0" y2="4" stroke="var(--reserve)" strokeWidth={0.6} />
           </pattern>
@@ -401,11 +405,12 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
               y={r.y}
               width={r.width}
               height={r.depth}
-              fill="var(--road)"
-              stroke={isSelected(selection, 'road', r.id) ? 'var(--sel)' : 'none'}
+              fill={r.surface === 'gepflastert' ? 'url(#cobble)' : r.surface === 'eigener' ? 'var(--road-custom)' : 'var(--road)'}
+              opacity={r.surface && r.surface !== 'unbefestigt' && r.status === 'abgewählt' ? 0.5 : 1}
+              stroke={isSelected(selection, 'road', r.id) ? 'var(--sel)' : r.surface && r.surface !== 'unbefestigt' ? 'var(--paving-line)' : 'none'}
               strokeWidth={2.5 * px}
             />
-            <title>{r.name}</title>
+            <title>{`${r.name} – ${r.surface === 'gepflastert' ? 'gepflastert' : r.surface === 'eigener' ? r.surfaceLabel?.trim() || 'eigener Belag' : 'unbefestigt'}`}</title>
           </g>
         ))}
 

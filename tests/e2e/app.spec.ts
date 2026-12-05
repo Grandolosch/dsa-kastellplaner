@@ -252,3 +252,16 @@ test('Bezahlte Positionen grün markieren; bezahlt/offen gesamt', async ({ page 
   // Baukosten bleiben unverändert
   await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
 });
+
+test('Straßenart einstellen: gepflastert kostet, unbefestigt nicht', async ({ page }) => {
+  await fresh(page);
+  await page.getByRole('button', { name: '+ Weg/Straße' }).click();
+  await expect(page.getByTestId('road-surface')).toHaveValue('unbefestigt');
+  await page.getByTestId('road-surface').selectOption('gepflastert');
+  await expect(page.getByTestId('header-total')).not.toHaveText('34.832,00 D');
+  await page.getByTestId('road-surface').selectOption('eigener');
+  await page.getByTestId('road-price').fill('0');
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
+  await page.getByTestId('road-surface').selectOption('unbefestigt');
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
+});

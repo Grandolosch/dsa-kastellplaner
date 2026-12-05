@@ -369,6 +369,31 @@ export function costLines(p: Project): CostLine[] {
     });
   }
 
+  // Befestigte Straßen: gleiche Flächenunion wie Pflaster, Überlappungen zählen nur einmal
+  for (const rd of p.roads) {
+    const surface = rd.surface ?? 'unbefestigt';
+    if (surface === 'unbefestigt' || !isActive(rd.status ?? 'geplant')) continue;
+    const before = unionArea(counted);
+    counted.push(rd);
+    const area = unionArea(counted) - before;
+    const price = surface === 'gepflastert' ? pavPrice : num(rd.priceS);
+    lines.push({
+      id: `road-${rd.id}`,
+      group: 'Infrastruktur',
+      category: surface === 'gepflastert' ? 'Pflaster' : 'Straßenbelag',
+      label: `${rd.name} (${surface === 'gepflastert' ? 'gepflastert' : rd.surfaceLabel?.trim() || 'eigener Belag'})`,
+      refId: rd.id,
+      edit: { key: rd.id, status: 'full' },
+      phase: rd.phase || defaultPhase,
+      status: rd.status === 'bestehend' ? 'bestehend' : 'geplant',
+      quantity: area,
+      unit: 'Rechtschritt',
+      unitPriceS: price,
+      amountS: area * price,
+      source: surface === 'gepflastert' ? 'S. 124–125' : 'Planungsannahme',
+    });
+  }
+
   for (const cw of inf.courtyardWalls) {
     if (!isActive(cw.status)) continue;
     const len = polylineLength(cw.points);

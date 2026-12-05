@@ -182,7 +182,18 @@ export const projectSchema = z.object({
     extrasD: nn,
     extrasPhase: z.string().optional(),
   }),
-  roads: z.array(z.object({ id: z.string(), name: z.string(), ...rect })),
+  roads: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      ...rect,
+      surface: z.enum(['unbefestigt', 'gepflastert', 'eigener']).optional(),
+      surfaceLabel: z.string().optional(),
+      priceS: nn.optional(),
+      phase: z.string().optional(),
+      status: status.optional(),
+    }),
+  ),
   zones: z.array(
     z.object({
       id: z.string(),

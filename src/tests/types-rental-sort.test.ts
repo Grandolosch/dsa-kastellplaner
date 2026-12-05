@@ -169,3 +169,36 @@ describe('Zahlungen', () => {
     expect(loadProject(JSON.parse(JSON.stringify(p))).payments?.[`b-${b.id}`]).toBeCloseTo(cost, 6);
   });
 });
+
+describe('Straßenbelag', () => {
+  it('unbefestigt kostenfrei, gepflastert zum Pflasterpreis, eigener Belag mit eigenem Preis, ohne Doppelzählung', async () => {
+    const { pavingPriceS } = await import('../rules/costs');
+    const p0 = createStartProject();
+    const road = p0.roads[0];
+    const area = road.width * road.depth;
+    expect(summarize(p0, costLines(p0)).totalD).toBeCloseTo(EXPECTED.totalD, 6);
+    const paved = produce(p0, (d) => void (d.roads[0].surface = 'gepflastert'));
+    const line = costLines(paved).find((l) => l.id === `road-${road.id}`)!;
+    const pav = pavingPriceS(paved.rules, paved.variants);
+    // Überschneidung mit vorhandenen Pflasterflächen wird abgezogen
+    const overlap = paved.infrastructure.paving.reduce((a, pv) => {
+      const w = Math.max(0, Math.min(pv.x + pv.width, road.x + road.width) - Math.max(pv.x, road.x));
+      const h = Math.max(0, Math.min(pv.y + pv.depth, road.y + road.depth) - Math.max(pv.y, road.y));
+      return a + w * h;
+    }, 0);
+    expect(line.quantity).toBeCloseTo(area - overlap, 6);
+    expect(line.amountS).toBeCloseTo((area - overlap) * pav, 6);
+    const custom = produce(p0, (d) => {
+      d.roads[0].surface = 'eigener';
+      d.roads[0].surfaceLabel = 'Kies';
+      d.roads[0].priceS = 3;
+      d.roads[0].phase = 'Erweiterung';
+    });
+    const cl = costLines(custom).find((l) => l.id === `road-${road.id}`)!;
+    expect(cl.label).toContain('Kies');
+    expect(cl.phase).toBe('Erweiterung');
+    const abgew = produce(custom, (d) => void (d.roads[0].status = 'abgewählt'));
+    expect(costLines(abgew).some((l) => l.id === `road-${road.id}`)).toBe(false);
+    expect(loadProject(JSON.parse(JSON.stringify(custom))).roads[0].surfaceLabel).toBe('Kies');
+  });
+});
