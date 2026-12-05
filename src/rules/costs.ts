@@ -18,6 +18,7 @@ import {
   siteRect,
   unionArea,
   intersection,
+  enclosureFrame,
 } from '../geometry/geometry';
 import { TABLE_VALUES } from './source';
 
@@ -272,7 +273,7 @@ export function costLines(p: Project): CostLine[] {
   const encStatus = enc.status === 'bestehend' ? 'bestehend' : 'geplant';
   const enclosed = enc.type !== 'Keine' && isActive(enc.status);
   if (enclosed) {
-    const geo = enclosureGeometry(p.site, inf.gates);
+    const geo = enclosureGeometry(enclosureFrame(p), inf.gates);
     const price = enclosurePricePerStepS(p);
     lines.push({
       id: 'enclosure',

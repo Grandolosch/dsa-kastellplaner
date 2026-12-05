@@ -1,6 +1,6 @@
 import type { Project } from '../domain/types';
 import { buildingCost, costLines, linePaidD, paymentState, summarize, sToD, landSummary } from '../rules/costs';
-import { footprintRect, gateCenter, gatehouseRect, gateInterval, niceLength } from '../geometry/geometry';
+import { footprintRect, gateCenter, gatehouseRect, gateInterval, niceLength, enclosureFrame } from '../geometry/geometry';
 import { RULE_META, getRuleValue, SOURCE_RULES, VARIANT_INFO } from '../rules/source';
 import { populationSummary } from '../population/population';
 import { projectIssues } from '../rules/checks';
@@ -105,14 +105,15 @@ export function renderPlanSvg(p: Project, opt: SvgOptions): { svg: string; width
   if (enc.type !== 'Keine') {
     const sw = enc.type === 'Wehrmauer' ? 1 + enc.additionalThickness : 0.6;
     const col = enc.type === 'Wehrmauer' ? '#6d6a63' : '#7a5a35';
+    const fr = enclosureFrame(p);
     const sides = [
-      { side: 'north' as const, x: 0, y: 0, dx: 1, dy: 0, len: p.site.width },
-      { side: 'south' as const, x: 0, y: p.site.depth, dx: 1, dy: 0, len: p.site.width },
-      { side: 'west' as const, x: 0, y: 0, dx: 0, dy: 1, len: p.site.depth },
-      { side: 'east' as const, x: p.site.width, y: 0, dx: 0, dy: 1, len: p.site.depth },
+      { side: 'north' as const, x: fr.x, y: fr.y, dx: 1, dy: 0, len: fr.width },
+      { side: 'south' as const, x: fr.x, y: fr.y + fr.depth, dx: 1, dy: 0, len: fr.width },
+      { side: 'west' as const, x: fr.x, y: fr.y, dx: 0, dy: 1, len: fr.depth },
+      { side: 'east' as const, x: fr.x + fr.width, y: fr.y, dx: 0, dy: 1, len: fr.depth },
     ];
     for (const s of sides) {
-      const gaps = p.infrastructure.gates.filter((g) => g.side === s.side).map((g) => gateInterval(p.site, g)).sort((a, b) => a[0] - b[0]);
+      const gaps = p.infrastructure.gates.filter((g) => g.side === s.side).map((g) => gateInterval(enclosureFrame(p), g)).sort((a, b) => a[0] - b[0]);
       let cur = 0;
       const seg = (a: number, b: number) => parts.push(`<line x1="${s.x + s.dx * a}" y1="${s.y + s.dy * a}" x2="${s.x + s.dx * b}" y2="${s.y + s.dy * b}" stroke="${col}" stroke-width="${sw}" stroke-linecap="square"/>`);
       for (const [a, b] of gaps) {
@@ -123,10 +124,10 @@ export function renderPlanSvg(p: Project, opt: SvgOptions): { svg: string; width
     }
     for (const g of p.infrastructure.gates) {
       if (g.gatehouse && g.gatehouse.floors > 0) {
-        const r = gatehouseRect(p.site, g);
+        const r = gatehouseRect(enclosureFrame(p), g);
         parts.push(`<rect x="${r.x}" y="${r.y}" width="${r.width}" height="${r.depth}" fill="#b49a74" stroke="#333" stroke-width="0.15"/>`);
       }
-      const c = gateCenter(p.site, g);
+      const c = gateCenter(enclosureFrame(p), g);
       parts.push(`<circle cx="${c.x}" cy="${c.y}" r="0.5" fill="#333"/>`);
     }
   }

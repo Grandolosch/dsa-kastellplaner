@@ -140,6 +140,7 @@ export const projectSchema = z.object({
       additionalThickness: nn,
       phase: z.string(),
       status,
+      custom: z.object({ x: z.number().finite(), y: z.number().finite(), width: nn, depth: nn }).optional(),
     }),
     gates: z.array(
       z.object({

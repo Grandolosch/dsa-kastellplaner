@@ -10,6 +10,8 @@ import {
   siteRect,
   unionArea,
   rectInside,
+  enclosureFrame,
+  EPS,
 } from '../geometry/geometry';
 import { floorDims, groundArea, isActive, landSummary, num, onPurchasedLand, sideLabel, summarize } from './costs';
 import { populationSummary } from '../population/population';
@@ -144,7 +146,7 @@ export function projectIssues(p: Project): Issue[] {
     // Torhäuser
     if (p.infrastructure.enclosure.type !== 'Keine') {
       for (const g of p.infrastructure.gates) {
-        if (g.gatehouse && rectsOverlap(ra, gatehouseRect(p.site, g)))
+        if (g.gatehouse && rectsOverlap(ra, gatehouseRect(enclosureFrame(p), g)))
           out.push({ id: `gh-${a.id}-${g.id}`, level: 'warnung', message: `${a.name} überschneidet das Torhaus ${sideLabel(g.side)}.`, refId: a.id });
       }
     }
@@ -154,7 +156,10 @@ export function projectIssues(p: Project): Issue[] {
 
   // Infrastruktur
   const inf = p.infrastructure;
-  const geo = enclosureGeometry(p.site, inf.gates);
+  const geo = enclosureGeometry(enclosureFrame(p), inf.gates);
+  const ec = inf.enclosure.custom;
+  if (inf.enclosure.type !== 'Keine' && ec && (ec.x < -EPS || ec.y < -EPS || ec.x + ec.width > p.site.width + EPS || ec.y + ec.depth > p.site.depth + EPS))
+    out.push({ id: 'enc-outside', level: 'warnung', message: 'Die Umfriedung ragt über das Grundstück hinaus.' });
   for (const [g1, g2] of geo.overlappingGates)
     out.push({ id: `gateov-${g1}-${g2}`, level: 'fehler', message: 'Tore überschneiden sich – Öffnung wird nur einmal abgezogen.', refId: g1 });
   for (const g of geo.gatesOutside)

@@ -9,6 +9,7 @@ import {
   niceLength,
   sideLength,
   snap,
+  enclosureFrame,
 } from '../geometry/geometry';
 import {
   applyMove,
@@ -54,6 +55,10 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [cam, setCam] = useState<Camera>({ x: -10, y: -10, scale: 4 });
   const [cursor, setCursor] = useState<Point | null>(null);
+  // Messwerkzeug: Klicks setzen Messpunkte (Polylinie), Esc/„Neu“ setzt zurück
+  const [measuring, setMeasuring] = useState(false);
+  const [measurePts, setMeasurePts] = useState<Point[]>([]);
+  const [measureFree, setMeasureFree] = useState(false);
   const drag = useRef<Drag | null>(null);
   const fitted = useRef(false);
   const s = p.settings;
@@ -132,6 +137,31 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
   }, [zoomAt]);
 
   const sn = (v: number) => snap(v, s.grid, s.snap);
+  /** Messpunkt: auf das Raster gefangen, außer Fangen ist aus oder Alt gedrückt (dann 0,1 Schritt) */
+  const measurePoint = (w: Point, free: boolean): Point => {
+    const g = free || !s.snap ? 0.1 : s.grid;
+    return { x: Math.round(snap(w.x, g, true) * 10) / 10, y: Math.round(snap(w.y, g, true) * 10) / 10 };
+  };
+
+  useEffect(() => {
+    if (!measuring) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMeasurePts((pts) => {
+          if (pts.length === 0) setMeasuring(false);
+          return [];
+        });
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        setMeasurePts((pts) => pts.slice(0, -1));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [measuring]);
 
   const onPointerMove = (e: RPointerEvent) => {
     const w = toWorld(e.clientX, e.clientY);
@@ -174,8 +204,9 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
       update((draft) => {
         const g = draft.infrastructure.gates.find((x) => x.id === d.id);
         if (!g) return;
-        const len = sideLength(draft.site, g.side);
-        const along = g.side === 'north' || g.side === 'south' ? w.x : w.y;
+        const fr = enclosureFrame(draft);
+        const len = sideLength(fr, g.side);
+        const along = g.side === 'north' || g.side === 'south' ? w.x - fr.x : w.y - fr.y;
         g.offset = Math.min(len - g.width / 2, Math.max(g.width / 2, snap(along, s.snap ? 1 : 0.5, true)));
       }, d.key);
     }
@@ -302,7 +333,7 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
   const showMinor = grid * cam.scale >= 4;
 
   return (
-    <div className="map-wrap" ref={wrapRef} data-testid="map">
+    <div className={`map-wrap ${measuring ? 'measuring' : ''}`} ref={wrapRef} data-testid="map">
       <svg
         ref={svgRef}
         className="map-svg"
@@ -312,12 +343,29 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
         height={size.h}
         onPointerDown={(e) => (e.button === 0 || e.button === 1 ? startPan(e) : undefined)}
         onPointerDownCapture={(e) => {
+          if (measuring && e.button === 0) {
+            // Im Messmodus wird nichts ausgewählt oder verschoben
+            e.stopPropagation();
+            e.preventDefault();
+            const pt = measurePoint(toWorld(e.clientX, e.clientY), e.altKey);
+            setMeasurePts((pts) => [...pts, pt]);
+            return;
+          }
+          if (measuring && e.button === 2) return;
           // Letzten Klick merken: dort werden neue Elemente eingefügt (auf Raster gefangen)
           if (e.button !== 0) return;
           const w = toWorld(e.clientX, e.clientY);
           setAnchor({ x: snap(w.x, s.grid, s.snap), y: snap(w.y, s.grid, s.snap) });
         }}
-        onPointerMove={onPointerMove}
+        onPointerMove={(e) => {
+          if (measuring) setMeasureFree(e.altKey);
+          onPointerMove(e);
+        }}
+        onContextMenu={(e) => {
+          if (!measuring) return;
+          e.preventDefault();
+          setMeasurePts((pts) => pts.slice(0, -1));
+        }}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onPointerLeave={() => setCursor(null)}
@@ -458,8 +506,8 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
 
         {/* Tore & Torhäuser */}
         {p.infrastructure.gates.map((g) => {
-          const c = gateCenter(p.site, g);
-          const gh = gatehouseRect(p.site, g);
+          const c = gateCenter(enclosureFrame(p), g);
+          const gh = gatehouseRect(enclosureFrame(p), g);
           const sel = isSelected(selection, 'gate', g.id);
           const horiz = g.side === 'north' || g.side === 'south';
           return (
@@ -558,6 +606,28 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
           </g>
         )}
 
+        {/* Messlinie */}
+        {measuring && measurePts.length > 0 && (() => {
+          const live = cursor ? measurePoint(cursor, measureFree) : null;
+          const pts = live ? [...measurePts, live] : measurePts;
+          return (
+            <g className="measure" pointerEvents="none" data-testid="measure-line">
+              <polyline points={pts.map((q) => `${q.x},${q.y}`).join(' ')} fill="none" strokeWidth={2 * px} strokeDasharray={`${6 * px} ${3 * px}`} />
+              {pts.slice(1).map((q, i) => {
+                const a = pts[i];
+                const len = Math.hypot(q.x - a.x, q.y - a.y);
+                if (len * cam.scale < 30) return null;
+                return (
+                  <text key={i} x={(a.x + q.x) / 2} y={(a.y + q.y) / 2 - 4 * px} fontSize={11 * px} textAnchor="middle" className="measure-text">
+                    {formatNum(Math.round(len * 10) / 10)}
+                  </text>
+                );
+              })}
+              {measurePts.map((q, i) => <circle key={i} cx={q.x} cy={q.y} r={3.5 * px} strokeWidth={1.5 * px} />)}
+            </g>
+          );
+        })()}
+
         {/* Hervorhebung nach einem Sprung */}
         {flash && (
           <rect
@@ -617,10 +687,48 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
           {' · '}1 Schritt = {formatNum(Math.round(cam.scale * 10) / 10)} px
         </div>
       </div>
+      {measuring && (() => {
+        const live = cursor && measurePts.length > 0 ? measurePoint(cursor, measureFree) : null;
+        const segs = measurePts.slice(1).map((q, i) => Math.hypot(q.x - measurePts[i].x, q.y - measurePts[i].y));
+        const total = segs.reduce((a, b) => a + b, 0);
+        const last = measurePts[measurePts.length - 1];
+        const liveLen = live && last ? Math.hypot(live.x - last.x, live.y - last.y) : 0;
+        const f = (v: number) => formatNum(Math.round(v * 10) / 10);
+        return (
+          <div className="map-overlay measure-panel" data-testid="measure-panel">
+            <strong>Messen</strong>
+            {measurePts.length === 0 ? (
+              <span className="muted">Startpunkt in den Plan klicken</span>
+            ) : (
+              <>
+                <span>Gesamt: <b data-testid="measure-total">{f(total)} Schritt</b>{segs.length > 1 ? ` (${segs.length} Abschnitte)` : ''}</span>
+                {live && last && (
+                  <span className="muted">bis Zeiger: {f(total + liveLen)} Schritt · Abschnitt {f(liveLen)} (ΔX {f(Math.abs(live.x - last.x))}, ΔY {f(Math.abs(live.y - last.y))})</span>
+                )}
+              </>
+            )}
+            <span className="btn-row">
+              <button onClick={() => setMeasurePts([])} disabled={measurePts.length === 0}>Neu</button>
+              <button onClick={() => setMeasurePts((pts) => pts.slice(0, -1))} disabled={measurePts.length === 0}>↶ Punkt</button>
+              <button onClick={() => { setMeasuring(false); setMeasurePts([]); }}>Beenden</button>
+            </span>
+          </div>
+        );
+      })()}
       <div className="map-overlay top-left zoom-buttons">
         <button onClick={() => zoomAt(1.25)} title="Vergrößern (+)" aria-label="Vergrößern">+</button>
         <button onClick={() => zoomAt(0.8)} title="Verkleinern (−)" aria-label="Verkleinern">−</button>
         <button onClick={() => fit()} title="Kastell einpassen" aria-label="Einpassen">⤢</button>
+        <button
+          className={measuring ? 'active' : ''}
+          aria-pressed={measuring}
+          onClick={() => { setMeasuring((m) => !m); setMeasurePts([]); }}
+          title="Entfernungen messen (Klick setzt Punkte; Esc = neu, Rechtsklick/Rücktaste = letzten Punkt entfernen, Alt = ohne Raster)"
+          aria-label="Messen"
+          data-testid="measure-toggle"
+        >
+          📏
+        </button>
         <button
           onClick={() => {
             const ys = [p.site.depth, ...p.zones.map((z) => z.y + z.depth), ...p.parcels.map((x) => x.y + x.depth)];
@@ -638,24 +746,25 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
 
 function Enclosure({ p, px }: { p: Project; px: number }) {
   const enc = p.infrastructure.enclosure;
-  const w = p.site.width;
-  const d = p.site.depth;
+  const fr = enclosureFrame(p);
+  const w = fr.width;
+  const d = fr.depth;
   if (enc.type === 'Keine') {
-    return <rect x={0} y={0} width={w} height={d} fill="none" stroke="var(--boundary)" strokeWidth={px} strokeDasharray={`${4 * px} ${3 * px}`} pointerEvents="none" />;
+    return <rect x={0} y={0} width={p.site.width} height={p.site.depth} fill="none" stroke="var(--boundary)" strokeWidth={px} strokeDasharray={`${4 * px} ${3 * px}`} pointerEvents="none" />;
   }
   const thickness = enc.type === 'Wehrmauer' ? Math.max(1, 1 + enc.additionalThickness) : Math.max(0.6, 3 * px);
   const segs: [Point, Point][] = [];
   const sides: { side: 'north' | 'south' | 'west' | 'east'; from: Point; dir: Point }[] = [
-    { side: 'north', from: { x: 0, y: 0 }, dir: { x: 1, y: 0 } },
-    { side: 'south', from: { x: 0, y: d }, dir: { x: 1, y: 0 } },
-    { side: 'west', from: { x: 0, y: 0 }, dir: { x: 0, y: 1 } },
-    { side: 'east', from: { x: w, y: 0 }, dir: { x: 0, y: 1 } },
+    { side: 'north', from: { x: fr.x, y: fr.y }, dir: { x: 1, y: 0 } },
+    { side: 'south', from: { x: fr.x, y: fr.y + d }, dir: { x: 1, y: 0 } },
+    { side: 'west', from: { x: fr.x, y: fr.y }, dir: { x: 0, y: 1 } },
+    { side: 'east', from: { x: fr.x + w, y: fr.y }, dir: { x: 0, y: 1 } },
   ];
   for (const sd of sides) {
     const len = sd.side === 'north' || sd.side === 'south' ? w : d;
     const gaps = p.infrastructure.gates
       .filter((g) => g.side === sd.side)
-      .map((g) => gateInterval(p.site, g))
+      .map((g) => gateInterval(enclosureFrame(p), g))
       .sort((a, b) => a[0] - b[0]);
     let cur = 0;
     for (const [s0, e0] of gaps) {
@@ -841,7 +950,7 @@ function useMapLabels(
     });
     if (p.infrastructure.enclosure.type !== 'Keine') {
       for (const g of p.infrastructure.gates) {
-        if (g.gatehouse && g.gatehouse.floors > 0) shapes.push({ id: g.id, z: 6, box: toBox(gatehouseRect(p.site, g)) });
+        if (g.gatehouse && g.gatehouse.floors > 0) shapes.push({ id: g.id, z: 6, box: toBox(gatehouseRect(enclosureFrame(p), g)) });
       }
     }
     p.infrastructure.wells.forEach((w) => shapes.push({ id: w.id, z: 7, box: { x: w.x - 1.2, y: w.y - 1.2, w: 2.4, h: 2.4 } }));

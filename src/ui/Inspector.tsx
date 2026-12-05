@@ -6,7 +6,7 @@ import { formatArea, formatD, formatLen, formatNum } from './format';
 import { BUILDING_STATUSES, GROUNDS, LAND_TYPES, ORIEL_TYPES, SIDES, DEFAULT_LEASE_RATE, ROAD_SURFACES } from '../domain/types';
 import type { Draft } from 'immer';
 import type { Project } from '../domain/types';
-import { enclosureGeometry, polylineLength, rectArea, sideLength, footprintRect, intersection, unionArea } from '../geometry/geometry';
+import { enclosureGeometry, polylineLength, rectArea, sideLength, footprintRect, intersection, unionArea, enclosureFrame } from '../geometry/geometry';
 import { enclosurePricePerStepS, gatehouseCostS, landBought, landPricePerAreaS, landSummary, sideLabel, sToD, isActive } from '../rules/costs';
 import { newId, UNDEFINED_PHASE } from '../domain/defaults';
 import { IssueList } from './IssueList';
@@ -130,7 +130,7 @@ export function SiteEditor() {
   const { project: p, derived, update, select } = useStore();
   const u = useUpd();
   const land = landSummary(p);
-  const geo = enclosureGeometry(p.site, p.infrastructure.gates);
+  const geo = enclosureGeometry(enclosureFrame(p), p.infrastructure.gates);
   const enc = p.infrastructure.enclosure;
   const [min, max] = p.rules.landRangeS[p.site.landType];
   return (
@@ -192,7 +192,7 @@ export function SiteEditor() {
           </div>
         )}
       </Section>
-      <Section title="Umfriedung (automatisch entlang der Grundstücksgrenze)">
+      <Section title={enc.custom ? 'Umfriedung (eigene Maße)' : 'Umfriedung (automatisch entlang der Grundstücksgrenze)'}>
         <SelectField label="Art" value={enc.type} options={['Keine', 'Palisade', 'Wehrmauer'] as const} onChange={(v) => u('enc-t')((d) => void (d.infrastructure.enclosure.type = v))} testId="enclosure-type" />
         {enc.type === 'Wehrmauer' && (
           <div className="grid2">
@@ -200,6 +200,36 @@ export function SiteEditor() {
             <NumberField label="Zusätzliche Dicke" unit="Schritt" min={0} value={enc.additionalThickness} onChange={(v) => u('enc-th')((d) => void (d.infrastructure.enclosure.additionalThickness = v))} title="Auslegung: +100 S je Schritt Länge und zusätzlichem Schritt Dicke" />
           </div>
         )}
+        <CheckField
+          label="Eigene Maße (statt Grundstücksgrenze)"
+          checked={!!enc.custom}
+          testId="enclosure-custom"
+          onChange={(v) => u('enc-c')((d) => {
+            d.infrastructure.enclosure.custom = v ? { x: 0, y: 0, width: d.site.width, depth: d.site.depth } : undefined;
+          })}
+          title="Die Umfriedung als eigenes Rechteck: Lage und Größe frei wählbar, z. B. eine Palisade nur um den Kernbereich"
+        />
+        {enc.custom && (() => {
+          const c = enc.custom;
+          const setC = (key: 'x' | 'y' | 'width' | 'depth') => (v: number) => u(`enc-${key}`)((d) => {
+            const cc = d.infrastructure.enclosure.custom;
+            if (cc) cc[key] = v;
+          });
+          return (
+            <>
+              <div className="grid2">
+                <NumberField label="Breite (W–O)" unit="Schritt" min={1} value={c.width} onChange={setC('width')} testId="enclosure-width" />
+                <NumberField label="Tiefe (N–S)" unit="Schritt" min={1} value={c.depth} onChange={setC('depth')} testId="enclosure-depth" />
+                <NumberField label="Lage X (Westkante)" unit="Schritt" value={c.x} onChange={setC('x')} testId="enclosure-x" />
+                <NumberField label="Lage Y (Nordkante)" unit="Schritt" value={c.y} onChange={setC('y')} testId="enclosure-y" />
+              </div>
+              <div className="btn-row">
+                <button onClick={() => u('enc-fit')((d) => void (d.infrastructure.enclosure.custom = { x: 0, y: 0, width: d.site.width, depth: d.site.depth }))}>An Grundstück anpassen</button>
+              </div>
+              <div className="hint">Tore sitzen auf den Seiten dieses Rechtecks (Abstand ab der West- bzw. Nordecke). Länge und Kosten richten sich nach dem Umfang.</div>
+            </>
+          );
+        })()}
         <div className="grid2">
           <PhaseSelect value={enc.phase} onChange={(v) => u('enc-ph')((d) => void (d.infrastructure.enclosure.phase = v))} />
           <SelectField label="Status" value={enc.status} options={BUILDING_STATUSES} onChange={(v) => u('enc-st')((d) => void (d.infrastructure.enclosure.status = v))} />
@@ -249,11 +279,11 @@ function GateEditor({ id }: { id: string }) {
   if (!g) return null;
   const set = (key: string, f: (x: NonNullable<typeof g>) => void) =>
     update((d) => { const x = d.infrastructure.gates.find((y) => y.id === id); if (x) f(x); }, `gate:${id}:${key}`);
-  const len = sideLength(p.site, g.side);
+  const len = sideLength(enclosureFrame(p), g.side);
   return (
     <div className="editor">
       <h2>Tor {sideLabel(g.side)}</h2>
-      <SelectField label="Seite" value={g.side} options={SIDES.map((s) => ({ value: s, label: sideLabel(s) }))} onChange={(v) => set('side', (x) => { x.side = v; x.offset = Math.min(x.offset, sideLength(p.site, v) - x.width / 2); })} />
+      <SelectField label="Seite" value={g.side} options={SIDES.map((s) => ({ value: s, label: sideLabel(s) }))} onChange={(v) => set('side', (x) => { x.side = v; x.offset = Math.min(x.offset, sideLength(enclosureFrame(p), v) - x.width / 2); })} />
       <NumberField label={`Lage der Tormitte (0–${formatNum(len)})`} unit="Schritt" min={0} max={len} value={g.offset} onChange={(v) => set('off', (x) => void (x.offset = v))} title="Nord/Süd: von Westen gemessen; West/Ost: von Norden gemessen" />
       <NumberField label="Breite" unit="Schritt" min={0.5} value={g.width} onChange={(v) => set('w', (x) => void (x.width = v))} title="Standard 3 Schritt (S. 125); Öffnung wird von der Umfriedung abgezogen" />
       <PhaseSelect value={g.phase} onChange={(v) => set('ph', (x) => void (x.phase = v))} />

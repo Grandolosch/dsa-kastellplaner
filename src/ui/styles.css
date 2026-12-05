@@ -323,3 +323,18 @@ tr.pay-row.open td { color: #8a4b12; }
 /* Einfügepunkt (letzter Klick) */
 .anchor-mark circle { fill: rgba(217, 130, 43, 0.15); stroke: var(--sel); }
 .anchor-mark line { stroke: var(--sel); }
+
+/* Messwerkzeug */
+.map-wrap.measuring .map-svg { cursor: crosshair; }
+.zoom-buttons button.active { background: #d9822b; color: #fff; border-color: #b0661c; }
+.measure polyline { stroke: #c0392b; }
+.measure circle { fill: #fff; stroke: #c0392b; }
+.measure-text { fill: #8e2318; font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 0.35em; stroke-linejoin: round; font-variant-numeric: tabular-nums; }
+.measure-panel {
+  top: 8px; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; gap: 2px; align-items: flex-start;
+  background: rgba(255, 255, 255, 0.95); border: 1px solid #c0392b; border-radius: 6px;
+  padding: 6px 10px; font-size: 12px; font-variant-numeric: tabular-nums; max-width: 70%;
+}
+.measure-panel .btn-row { display: flex; gap: 4px; margin-top: 2px; }
+.measure-panel button { font-size: 12px; padding: 2px 8px; }

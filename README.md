@@ -186,6 +186,14 @@ Weitere Umsetzungsentscheidungen:
   Jede Straße hat eine Bauphase (Standard: „Undefiniert“ bzw. die gefilterte Phase) und wird wie Gebäude und Umfriedung im Bauphasen-Filter
   ausgeblendet, wenn sie zu einer anderen Phase gehört; befestigte Straßen haben zusätzlich einen Status und
   erscheinen als Kostenposition. Neue Elemente werden der gerade gefilterten Bauphase zugeordnet.
+- **Maße der Umfriedung:** Unter *Grundstück & Umfriedung* schaltet „Eigene Maße“ die Palisade/Wehrmauer
+  von der Grundstücksgrenze auf ein eigenes Rechteck um (Breite, Tiefe, Lage X/Y; „An Grundstück anpassen“
+  setzt zurück). Länge und Kosten folgen dem neuen Umfang, Tore sitzen auf den Seiten des Rechtecks.
+  Ragt die Umfriedung über das Grundstück hinaus, warnt das Prüfprotokoll.
+- **Messwerkzeug (📏 links oben im Plan):** Klicks setzen Messpunkte; angezeigt werden Gesamtlänge, jede
+  Teilstrecke im Plan und die Strecke bis zum Mauszeiger (mit ΔX/ΔY). Punkte fangen auf das Raster
+  (Alt gedrückt = frei, 0,1 Schritt). Rechtsklick/Rücktaste entfernt den letzten Punkt, Esc beginnt neu,
+  ein zweites Esc beendet. Im Messmodus wird nichts ausgewählt oder verschoben.
 - **Einfügen an der Klickstelle:** Der letzte Klick in den Plan wird mit einem orangefarbenen Fadenkreuz markiert.
   Neue Gebäude, Gebäudetypen, Brunnen, Pflaster, Hofmauern, Kanäle, Parzellen, Wege und Zonen entstehen mittig
   an dieser Stelle (auf das Fangraster gesetzt). Ohne Klick gilt wie bisher die Grundstücksmitte bzw. ein freier Platz.
@@ -208,17 +216,17 @@ Weitere Umsetzungsentscheidungen:
 
 ## Tests
 
-- `npm test` – 83 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
+- `npm test` – 86 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
   Resize, Drehung, Kopie, Regelvarianten, Wehrmauer, keine Umfriedung, Grundstück Dorf/Wildnis/Reserven, Keller,
   Hypokaustum, Tragregeln, Familienhaus/Anbau, Bevölkerungsszenario, Kollisionen/Grenzen, NaN/negative Werte,
   Torüberschneidungen), Kosten je Bauphase, Zonenerträge, direkter Bodenpreis, Migration v1/v2→v3, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter
   Einträge, Undo/Redo, CSV/SVG/XLSX-Export.
-- `npm run test:e2e` – 20 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
+- `npm run test:e2e` – 22 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
   Aktualisierung von Karte/Preis/Summen und Undo/Redo, Drag mit Fangraster, Zoom ändert keine Daten, Vorlage
   platzieren + Autosave nach Neuladen, ungültiger Import, JSON-Export/Re-Import, Umfriedung umschalten,
   Zonenertrag + Kosten nach Bauphase + neue Bauphase, Bodenpreis direkt eingeben, Pacht aus Bodenpreis,
   Sortierung der Gebäudeliste, eigener Gebäudetyp mit Vermietung und Reiter Vermietung,
-  Bearbeiten direkt in der Tabelle und Sprung zum Gebäude, Bauphase löschen (Inhalt nach „Undefiniert“, Undo).
+  Bearbeiten direkt in der Tabelle und Sprung zum Gebäude, Bauphase löschen (Inhalt nach „Undefiniert“, Undo), Maße der Palisade, Messwerkzeug.
 
 ---
 

@@ -230,6 +230,8 @@ export interface Infrastructure {
     additionalThickness: number;
     phase: string;
     status: BuildingStatus;
+    /** eigene Maße (Lage und Größe in Schritt); ohne Angabe folgt die Umfriedung der Grundstücksgrenze */
+    custom?: { x: number; y: number; width: number; depth: number };
   };
   gates: Gate[];
   wells: Well[];

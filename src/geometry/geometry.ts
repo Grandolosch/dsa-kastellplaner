@@ -102,12 +102,33 @@ export function siteRect(site: Pick<Site, 'width' | 'depth'>): Rect {
   return { x: 0, y: 0, width: site.width, depth: site.depth };
 }
 
-export function sideLength(site: Pick<Site, 'width' | 'depth'>, side: Side): number {
+/** Rahmen der Umfriedung: Lage (linke obere Ecke) und Maße in Schritt. */
+export interface Frame {
+  x?: number;
+  y?: number;
+  width: number;
+  depth: number;
+}
+
+/**
+ * Rahmen der Umfriedung. Ohne eigene Maße folgt sie der Grundstücksgrenze;
+ * mit eigenen Maßen ist sie ein Rechteck an beliebiger Stelle (Tore sitzen dann auf diesem Rechteck).
+ */
+export function enclosureFrame(p: {
+  site: Pick<Site, 'width' | 'depth'>;
+  infrastructure: { enclosure: { custom?: { x: number; y: number; width: number; depth: number } } };
+}): Required<Frame> {
+  const c = p.infrastructure.enclosure.custom;
+  if (c) return { x: c.x, y: c.y, width: Math.max(0, c.width), depth: Math.max(0, c.depth) };
+  return { x: 0, y: 0, width: p.site.width, depth: p.site.depth };
+}
+
+export function sideLength(site: Frame, side: Side): number {
   return side === 'north' || side === 'south' ? site.width : site.depth;
 }
 
 /** Toröffnung als Intervall entlang ihrer Seite, auf die Seitenlänge begrenzt. */
-export function gateInterval(site: Pick<Site, 'width' | 'depth'>, gate: Gate): [number, number] {
+export function gateInterval(site: Frame, gate: Gate): [number, number] {
   const len = sideLength(site, gate.side);
   const w = Math.max(0, gate.width);
   const start = Math.max(0, Math.min(len, gate.offset - w / 2));
@@ -141,7 +162,7 @@ export interface EnclosureGeometry {
 }
 
 /** Umfriedung entlang der Kastellgrenze: Umfang minus tatsächliche Öffnungen. */
-export function enclosureGeometry(site: Pick<Site, 'width' | 'depth'>, gates: Gate[]): EnclosureGeometry {
+export function enclosureGeometry(site: Frame, gates: Gate[]): EnclosureGeometry {
   const w = Math.max(0, site.width);
   const d = Math.max(0, site.depth);
   const perimeter = 2 * (w + d);
@@ -169,33 +190,37 @@ export function enclosureGeometry(site: Pick<Site, 'width' | 'depth'>, gates: Ga
 }
 
 /** Weltposition der Tormitte (auf der Grundstücksgrenze). */
-export function gateCenter(site: Pick<Site, 'width' | 'depth'>, gate: Gate): Point {
+export function gateCenter(site: Frame, gate: Gate): Point {
+  const ox = site.x ?? 0;
+  const oy = site.y ?? 0;
   switch (gate.side) {
     case 'north':
-      return { x: gate.offset, y: 0 };
+      return { x: ox + gate.offset, y: oy };
     case 'south':
-      return { x: gate.offset, y: site.depth };
+      return { x: ox + gate.offset, y: oy + site.depth };
     case 'west':
-      return { x: 0, y: gate.offset };
+      return { x: ox, y: oy + gate.offset };
     case 'east':
-      return { x: site.width, y: gate.offset };
+      return { x: ox + site.width, y: oy + gate.offset };
   }
 }
 
 /** Torhaus-Grundriss ca. 2 × 4 Schritt (S. 125), innen an die Mauer gesetzt, über dem Durchgang. */
-export function gatehouseRect(site: Pick<Site, 'width' | 'depth'>, gate: Gate): Rect {
+export function gatehouseRect(site: Frame, gate: Gate): Rect {
   const c = gateCenter(site, gate);
+  const ox = site.x ?? 0;
+  const oy = site.y ?? 0;
   const along = Math.max(4, gate.width + 1);
   const across = 2;
   switch (gate.side) {
     case 'north':
-      return { x: c.x - along / 2, y: 0, width: along, depth: across };
+      return { x: c.x - along / 2, y: oy, width: along, depth: across };
     case 'south':
-      return { x: c.x - along / 2, y: site.depth - across, width: along, depth: across };
+      return { x: c.x - along / 2, y: oy + site.depth - across, width: along, depth: across };
     case 'west':
-      return { x: 0, y: c.y - along / 2, width: across, depth: along };
+      return { x: ox, y: c.y - along / 2, width: across, depth: along };
     case 'east':
-      return { x: site.width - across, y: c.y - along / 2, width: across, depth: along };
+      return { x: ox + site.width - across, y: c.y - along / 2, width: across, depth: along };
   }
 }
 

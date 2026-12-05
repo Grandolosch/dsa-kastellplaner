@@ -1,6 +1,6 @@
 import type { Draft } from 'immer';
 import type { Point, Project, Rect } from '../domain/types';
-import { footprintRect, gateCenter } from '../geometry/geometry';
+import { footprintRect, gateCenter, enclosureFrame } from '../geometry/geometry';
 import type { SelectionKind } from '../state/store';
 
 export type RectKind = 'building' | 'paving' | 'parcel' | 'zone' | 'road';
@@ -161,7 +161,7 @@ export function objectBounds(p: Project, kind: SelectionKind, id: string): Rect 
     case 'gate': {
       const g = inf.gates.find((x) => x.id === id);
       if (!g) return null;
-      const c = gateCenter(p.site, g);
+      const c = gateCenter(enclosureFrame(p), g);
       const h = Math.max(3, g.width);
       return { x: c.x - h / 2 - 1, y: c.y - h / 2 - 1, width: h + 2, depth: h + 2 };
     }

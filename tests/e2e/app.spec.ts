@@ -308,3 +308,44 @@ test('Bauphase löschen: Inhalt wandert nach „Undefiniert“; neue Elemente st
   await page.keyboard.press('Control+z');
   await expect(page.getByTestId('phase-delete-Erweiterung')).toBeVisible();
 });
+
+test('Maße der Palisade ändern', async ({ page }) => {
+  await fresh(page);
+  await page.getByRole('button', { name: 'Grundstück & Umfriedung bearbeiten' }).click();
+  await expect(page.getByTestId('enclosure-length')).toHaveText('548 Schritt');
+  await page.getByTestId('enclosure-custom').check();
+  // ohne Änderung identisch mit der Grundstücksgrenze
+  await expect(page.getByTestId('enclosure-length')).toHaveText('548 Schritt');
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
+  const w = Number(await page.getByTestId('enclosure-width').inputValue());
+  await page.getByTestId('enclosure-width').fill(String(w - 10));
+  await page.getByTestId('enclosure-width').press('Enter');
+  await expect(page.getByTestId('enclosure-length')).toHaveText('528 Schritt');
+  await expect(page.getByTestId('header-total')).toHaveText('34.752,00 D');
+  await page.getByTestId('enclosure-custom').uncheck();
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
+});
+
+test('Messwerkzeug misst Entfernungen', async ({ page }) => {
+  await fresh(page);
+  await page.getByTestId('measure-toggle').click();
+  await expect(page.getByTestId('measure-panel')).toBeVisible();
+  const map = (await page.locator('.map-svg').boundingBox())!;
+  const scale = Number(await page.locator('.map-svg').getAttribute('data-scale'));
+  const x0 = map.x + map.width * 0.3;
+  const y0 = map.y + map.height * 0.5;
+  await page.keyboard.down('Alt');
+  await page.mouse.click(x0, y0);
+  await page.mouse.click(x0 + 300, y0);
+  await page.mouse.click(x0 + 300, y0 + 150);
+  await page.keyboard.up('Alt');
+  const txt = (await page.getByTestId('measure-total').textContent())!;
+  const total = Number(txt.replace(' Schritt', '').replace(/\./g, '').replace(',', '.'));
+  expect(Math.abs(total - 450 / scale)).toBeLessThan(0.3);
+  // im Messmodus wird nichts ausgewählt
+  await expect(page.getByTestId('anchor-mark')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('measure-line')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('measure-panel')).toHaveCount(0);
+});
