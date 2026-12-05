@@ -584,7 +584,7 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
                 textAnchor={l.align}
                 strokeWidth={3 * px}
                 opacity={l.opacity}
-                transform={l.vertical ? `rotate(-90 ${l.cx} ${l.cy})` : undefined}
+                transform={l.angle ? `rotate(${l.angle} ${l.cx} ${l.cy})` : undefined}
               >
                 {l.lines.map((ln, i) => (
                   <tspan key={i} x={l.align === 'start' ? l.startX : l.cx} y={l.cy + ln.dy + ln.fontSize * 0.35} fontSize={ln.fontSize} fontWeight={ln.bold ? 600 : 400}>
@@ -969,9 +969,10 @@ function useMapLabels(
         id: b.id,
         className: 'building-label',
         owner,
-        lines: [{ text: b.name, bold: true }],
+        lines: [{ text: b.name, bold: true, wrap: true }],
         placement: 'center',
         allowVertical: true,
+        allowDiagonal: true,
         avoid,
         opacity: dimOf(b.phase) * (b.status === 'abgewählt' ? 0.5 : 1),
       });

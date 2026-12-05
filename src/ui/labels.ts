@@ -5,8 +5,9 @@
  * - Eine Flächenbeschriftung bleibt immer innerhalb ihrer eigenen Form (mit Innenabstand).
  * - Sie überdeckt keine Objekte, die im Plan darüber liegen (z. B. Gebäude auf einer Zone),
  *   und keine bereits gesetzte Beschriftung (Vorrang nach Reihenfolge der Anfragen).
- * - Passt der Text nicht, wird zuerst die Schrift verkleinert, dann gedreht (falls erlaubt),
- *   dann mit „…“ gekürzt. Passt auch das nicht, entfällt die Beschriftung (Tooltip bleibt).
+ * - Passt der Text nicht, wird er an Leerzeichen umbrochen (falls erlaubt), die Schrift verkleinert
+ *   oder gedreht (senkrecht, falls erlaubt); erst danach diagonal quer über die Form (falls erlaubt)
+ *   und zuletzt mit „…“ gekürzt. Passt auch das nicht, entfällt die Beschriftung (Tooltip bleibt).
  * Alle Maße in Weltkoordinaten (Schritt).
  */
 
@@ -24,6 +25,8 @@ export interface LabelLine {
   scale?: number;
   /** Zeile darf weggelassen werden, wenn kein Platz ist (nicht für die erste Zeile) */
   optional?: boolean;
+  /** Zeile darf an Leerzeichen umbrochen werden */
+  wrap?: boolean;
 }
 
 export type Placement = 'center' | 'corners' | 'along' | 'point';
@@ -36,6 +39,8 @@ export interface LabelRequest {
   lines: LabelLine[];
   placement: Placement;
   allowVertical?: boolean;
+  /** darf diagonal quer über die Form geschrieben werden (vor dem Kürzen) */
+  allowDiagonal?: boolean;
   /** Objekte, die über dem Eigentümer liegen und nicht überdeckt werden dürfen */
   avoid: Box[];
   opacity?: number;
@@ -55,6 +60,8 @@ export interface PlacedLabel {
   cx: number;
   cy: number;
   vertical: boolean;
+  /** Drehung in Grad (0 = waagerecht, −90 = senkrecht, sonst diagonal) */
+  angle: number;
   lines: PlacedLine[];
   box: Box;
   opacity: number;
@@ -98,6 +105,24 @@ export function truncate(text: string, maxW: number, fontSize: number, bold: boo
   return null;
 }
 
+/** Bricht Text an Leerzeichen um (gierig); null, wenn ein einzelnes Wort zu breit ist */
+export function wrapText(text: string, maxW: number, fontSize: number, bold: boolean, measure: Measure): string[] | null {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length < 2) return null;
+  const out: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    if (measure(w, fontSize, bold) > maxW) return null;
+    const next = cur ? `${cur} ${w}` : w;
+    if (cur && measure(next, fontSize, bold) > maxW) {
+      out.push(cur);
+      cur = w;
+    } else cur = next;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
 interface Fitted {
   lines: PlacedLine[];
   w: number;
@@ -105,7 +130,7 @@ interface Fitted {
 }
 
 /** Zeilen für verfügbare Breite/Höhe einpassen (ungedrehtes Textsystem) */
-function fitLines(req: LabelRequest, fs: number, availW: number, availH: number, allowTruncate: boolean, measure: Measure): Fitted | null {
+function fitLines(req: LabelRequest, fs: number, availW: number, availH: number, allowTruncate: boolean, measure: Measure, allowWrap = true): Fitted | null {
   const out: { text: string; bold: boolean; fontSize: number }[] = [];
   let h = 0;
   let w = 0;
@@ -119,6 +144,17 @@ function fitLines(req: LabelRequest, fs: number, availW: number, availH: number,
       break; // weitere Zeilen entfallen
     }
     let text: string | null = l.text;
+    if (allowWrap && l.wrap && !allowTruncate && measure(text, lfs, bold) > availW) {
+      const parts = wrapText(text, availW, lfs, bold, measure);
+      if (parts && h + parts.length * lh <= availH) {
+        for (const part of parts) {
+          out.push({ text: part, bold, fontSize: lfs });
+          h += lh;
+          w = Math.max(w, measure(part, lfs, bold));
+        }
+        continue;
+      }
+    }
     if (measure(text, lfs, bold) > availW) {
       if (i > 0 && l.optional) continue;
       text = allowTruncate ? truncate(text, availW, lfs, bold, measure) : null;
@@ -203,28 +239,65 @@ function placeOne(req: LabelRequest, placed: Box[], opt: LayoutOptions): PlacedL
   const orientations: boolean[] = [false];
   if (req.allowVertical && o.h > o.w) orientations.push(true);
 
-  const tryFit = (allowTruncate: boolean): PlacedLabel | null => {
-    for (const vertical of orientations) {
-      for (const fs of sizes) {
-        if (allowTruncate && fs !== opt.minFontSize) continue;
-        const availW = req.placement === 'point' ? Infinity : vertical ? area.h : area.w;
-        const availH = req.placement === 'point' ? Infinity : vertical ? area.w : area.h;
-        const fit = fitLines(req, fs, availW, availH, allowTruncate, measure);
-        if (!fit) continue;
-        const bw = vertical ? fit.h : fit.w;
-        const bh = vertical ? fit.w : fit.h;
-        for (const c of candidates(req, area, bw, bh, pad)) {
-          const box = { x: c.cx - bw / 2, y: c.cy - bh / 2, w: bw, h: bh };
-          if (req.placement !== 'point' && !inside(box, area)) continue;
-          if (blocked(box)) continue;
-          const align = req.placement === 'corners' || req.placement === 'point' ? 'start' : 'middle';
-          return { id: req.id, className: req.className, cx: c.cx, cy: c.cy, vertical, lines: fit.lines, box, opacity: req.opacity ?? 1, align, startX: c.cx - fit.w / 2 };
-        }
-      }
+  const align = req.placement === 'corners' || req.placement === 'point' ? 'start' : 'middle';
+  const tryAt = (vertical: boolean, fs: number, allowTruncate: boolean): PlacedLabel | null => {
+    const availW = req.placement === 'point' ? Infinity : vertical ? area.h : area.w;
+    const availH = req.placement === 'point' ? Infinity : vertical ? area.w : area.h;
+    const fit = fitLines(req, fs, availW, availH, allowTruncate, measure);
+    if (!fit) return null;
+    const bw = vertical ? fit.h : fit.w;
+    const bh = vertical ? fit.w : fit.h;
+    for (const c of candidates(req, area, bw, bh, pad)) {
+      const box = { x: c.cx - bw / 2, y: c.cy - bh / 2, w: bw, h: bh };
+      if (req.placement !== 'point' && !inside(box, area)) continue;
+      if (blocked(box)) continue;
+      return { id: req.id, className: req.className, cx: c.cx, cy: c.cy, vertical, angle: vertical ? -90 : 0, lines: fit.lines, box, opacity: req.opacity ?? 1, align, startX: c.cx - fit.w / 2 };
     }
     return null;
   };
-  return tryFit(false) ?? tryFit(true);
+  // Diagonal entlang der Formdiagonale (von links unten nach rechts oben), ohne Umbruch
+  const tryDiagonal = (fs: number): PlacedLabel | null => {
+    const th = Math.atan2(area.h, area.w);
+    const sin = Math.sin(th);
+    const cos = Math.cos(th);
+    let lh = 0;
+    for (const l of req.lines) lh += fs * (l.scale ?? 1) * LINE_HEIGHT;
+    // mit nur der ersten Zeile, falls alle Zeilen zu hoch sind
+    const firstH = fs * (req.lines[0].scale ?? 1) * LINE_HEIGHT;
+    for (const hh of lh === firstH ? [lh] : [lh, firstH]) {
+      const maxW = Math.min((area.w - hh * sin) / cos, (area.h - hh * cos) / sin);
+      if (!(maxW > 0)) continue;
+      const fit = fitLines(req, fs, maxW, hh + 1e-9, false, measure, false);
+      if (!fit) continue;
+      const bw = fit.w * cos + fit.h * sin;
+      const bh = fit.w * sin + fit.h * cos;
+      const cx = area.x + area.w / 2;
+      const cy = area.y + area.h / 2;
+      const box = { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh };
+      if (!inside(box, area) || blocked(box)) continue;
+      return { id: req.id, className: req.className, cx, cy, vertical: false, angle: (-th * 180) / Math.PI, lines: fit.lines, box, opacity: req.opacity ?? 1, align: 'middle', startX: cx - fit.w / 2 };
+    }
+    return null;
+  };
+  // Vorrang: größte Schrift (waagerecht vor senkrecht, mit Umbruch) → diagonal → gekürzt
+  for (const fs of sizes) for (const v of orientations) {
+    const r = tryAt(v, fs, false);
+    if (r) return r;
+  }
+  if (req.allowDiagonal && req.placement === 'center' && Math.min(area.w, area.h) > 0) {
+    // diagonal darf etwas kleiner werden als waagerecht/senkrecht
+    const dSizes = [...sizes];
+    for (let fs = opt.minFontSize * 0.9; fs >= opt.minFontSize * 0.8 - 1e-9; fs -= opt.minFontSize * 0.1) dSizes.push(fs);
+    for (const fs of dSizes) {
+      const r = tryDiagonal(fs);
+      if (r) return r;
+    }
+  }
+  for (const v of orientations) {
+    const r = tryAt(v, opt.minFontSize, true);
+    if (r) return r;
+  }
+  return null;
 }
 
 /** Setzt Beschriftungen in der gegebenen Reihenfolge (= Vorrang). */

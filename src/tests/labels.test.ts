@@ -23,6 +23,27 @@ describe('Planbeschriftung', () => {
     expect(inside(k.box, small.owner)).toBe(true);
   });
 
+  it('bricht an Leerzeichen um statt zu kürzen', () => {
+    const owner = { x: 0, y: 0, w: 10, h: 8 };
+    const [l] = layoutLabels([{ id: 'w', className: '', owner, lines: [{ text: 'Großes Lagerhaus Nord', bold: true, wrap: true }], placement: 'center', avoid: [] }], opt);
+    expect(l.lines.length).toBeGreaterThanOrEqual(2);
+    expect(l.lines.map((x) => x.text).join(' ')).toBe('Großes Lagerhaus Nord');
+    expect(l.angle).toBe(0);
+    expect(inside(l.box, owner)).toBe(true);
+  });
+
+  it('schreibt diagonal quer über die Form, bevor gekürzt wird', () => {
+    const owner = { x: 0, y: 0, w: 9, h: 9 };
+    const req: LabelRequest = { id: 'd', className: '', owner, lines: [{ text: 'Offiziersunterkunft', bold: true, wrap: true }], placement: 'center', allowVertical: true, allowDiagonal: true, avoid: [] };
+    const [l] = layoutLabels([req], opt);
+    expect(l.lines[0].text).toBe('Offiziersunterkunft');
+    expect(l.angle).toBeCloseTo(-45, 6);
+    expect(inside(l.box, owner)).toBe(true);
+    // ohne Diagonale: gekürzt
+    const [k] = layoutLabels([{ ...req, allowDiagonal: false }], opt);
+    expect(k.lines[0].text.endsWith('…')).toBe(true);
+  });
+
   it('meidet darüberliegende Objekte und andere Beschriftungen', () => {
     const zone = { x: 0, y: 0, w: 40, h: 40 };
     const building = { x: 0, y: 0, w: 20, h: 10 }; // liegt oben links in der Zone

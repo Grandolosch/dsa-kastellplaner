@@ -202,8 +202,9 @@ Weitere Umsetzungsentscheidungen:
   und absteigend sortieren; ein dritter Klick stellt die ursprüngliche Reihenfolge her. Bearbeitbare Werte
   (z. B. Regelwert) werden während der Eingabe nicht umsortiert.
 - **Planbeschriftung:** Beschriftungen bleiben innerhalb ihrer Form, überdecken keine darüberliegenden Objekte
-  und keine anderen Beschriftungen; bei Platzmangel werden sie verkleinert, gedreht oder mit „…“ gekürzt
-  (Volltext als Tooltip).
+  und keine anderen Beschriftungen. Bei Platzmangel werden Gebäudenamen an Leerzeichen umbrochen,
+  verkleinert oder senkrecht gedreht; reicht das nicht, stehen sie diagonal quer über dem Gebäude.
+  Erst zuletzt wird mit „…“ gekürzt (Volltext als Tooltip).
 - **Ertragswert von Zonen (Planungsannahme, keine DSA-Regel):** Jede Zone/Reserve kann einen Ertrag haben
   (z. B. Untervermietung, Pacht) – pauschal oder je Rechtschritt, pro Jahr oder pro Monat, oder als **Pacht aus
   geschätztem Bodenpreis**: Fläche × Bodenpreis (S/Rechtschritt) = Bodenwert, davon ein jährlicher Pachtsatz
@@ -216,7 +217,7 @@ Weitere Umsetzungsentscheidungen:
 
 ## Tests
 
-- `npm test` – 86 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
+- `npm test` – 88 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
   Resize, Drehung, Kopie, Regelvarianten, Wehrmauer, keine Umfriedung, Grundstück Dorf/Wildnis/Reserven, Keller,
   Hypokaustum, Tragregeln, Familienhaus/Anbau, Bevölkerungsszenario, Kollisionen/Grenzen, NaN/negative Werte,
   Torüberschneidungen), Kosten je Bauphase, Zonenerträge, direkter Bodenpreis, Migration v1/v2→v3, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter
