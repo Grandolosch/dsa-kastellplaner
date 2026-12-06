@@ -1,4 +1,5 @@
 import { UNDEFINED_PHASE } from '../domain/defaults';
+import { INHERENTLY_FORTIFIED } from '../domain/types';
 import type {
   Building,
   Gate,
@@ -20,7 +21,7 @@ import {
   intersection,
   enclosureFrame,
 } from '../geometry/geometry';
-import { TABLE_VALUES } from './source';
+import { ext, TABLE_VALUES } from './source';
 
 /** Nicht-negative endliche Zahl, sonst 0 (robust gegen NaN/negative Eingaben). */
 export function num(v: unknown): number {
@@ -44,6 +45,36 @@ export function materialPriceS(
   if (upper && material === 'Fachwerk' && variants.fachwerkUpper === 'table') return TABLE_VALUES.fachwerkUpperS;
   const p = rules.materialsS[material];
   return num(upper ? p?.upper : p?.ground);
+}
+
+/**
+ * Preis je Rechtschritt eines Geschosses unter Berücksichtigung von „befestigt“ und
+ * „unbefestigtes Nebengebäude einer Burg“ (ohne „regional unüblich“).
+ * Befestigt: eigener Wehrbau-Preis (R&S) oder Grundpreis × Befestigungsfaktor (TTT).
+ * Nebengebäude: befestigter Preis × Anteil (R&S S. 182, Rechenbeispiel S. 187).
+ */
+export function shellPriceS(
+  rules: RulePrices,
+  variants: RuleVariants,
+  material: Material,
+  upper: boolean,
+  fortified: boolean,
+  outbuilding = false,
+): number {
+  const base = materialPriceS(rules, variants, material, upper);
+  if (INHERENTLY_FORTIFIED.includes(material)) return base;
+  if (!fortified && !outbuilding) return base;
+  const own = ext(rules).fortifiedMaterialsS?.[material];
+  const fp = own ? num(upper ? own.upper : own.ground) : base * (num(rules.fortifiedFactor) || 1);
+  if (fortified) return fp;
+  return fp * num(ext(rules).outbuildingFactor);
+}
+
+/** Anteil, den der Bauherr als Grundherr/Lehnsmann spart (R&S S. 186) */
+export function lordDiscount(p: Pick<Project, 'lordship' | 'rules'>): number {
+  if (p.lordship === 'grundherr') return Math.min(1, num(ext(p.rules).lordDiscount));
+  if (p.lordship === 'lehnsmann') return Math.min(1, num(ext(p.rules).vassalDiscount));
+  return 0;
 }
 
 export function pavingPriceS(rules: RulePrices, variants: RuleVariants): number {
@@ -96,17 +127,24 @@ export interface BuildingCost {
   heatingS: number;
   orielsS: number;
   extrasS: number;
+  /** Motte (Hügel unter dem Gebäude) */
+  motteS: number;
+  /** Ersparnis als Grundherr/Lehnsmann (negativ) */
+  lordshipS: number;
   totalS: number;
   totalD: number;
 }
 
-export function buildingCost(b: Building, rules: RulePrices, variants: RuleVariants): BuildingCost {
+export function buildingCost(b: Building, rules: RulePrices, variants: RuleVariants, discount = 0): BuildingCost {
+  // Faktor für Beiwerk (nur Variante „alle Baukosten“) wie bisher: befestigt × unüblich
   const factor =
     (b.fortified ? num(rules.fortifiedFactor) || 1 : 1) * (b.unusual ? num(rules.unusualFactor) || 1 : 1);
+  const unusual = b.unusual ? num(rules.unusualFactor) || 1 : 1;
+  const outbuilding = !!b.outbuilding && !b.fortified;
   let shellGroundS = 0;
   let shellUpperS = 0;
   b.floors.forEach((f, i) => {
-    const s = floorArea(b, i) * materialPriceS(rules, variants, f.material, i > 0) * factor;
+    const s = floorArea(b, i) * shellPriceS(rules, variants, f.material, i > 0, b.fortified, outbuilding) * unusual;
     if (i === 0) shellGroundS += s;
     else shellUpperS += s;
   });
@@ -123,8 +161,12 @@ export function buildingCost(b: Building, rules: RulePrices, variants: RuleVaria
   const orielsS = b.oriels.reduce((s, o) => s + num(o.count) * num(rules.orielsS[o.type]), 0);
   const extraFactor = variants.factorScope === 'allBuilding' ? factor : 1;
   const extrasS = dToS(num(b.extrasD), rules);
-  const totalS =
-    shellS + (furnitureS + roofS + windowsS + basementS + heatingS + orielsS) * extraFactor + extrasS;
+  const motteS = b.motte ? groundArea(b) * num(b.motte.height) * num(ext(rules).motteS) : 0;
+  const gross =
+    shellS + (furnitureS + roofS + windowsS + basementS + heatingS + orielsS) * extraFactor + extrasS + motteS;
+  // Fronarbeit spart Baukosten, nicht Möbel und nicht manuell erfasste Sonstige Kosten (Auslegung)
+  const lordshipS = -Math.min(1, num(discount)) * (gross - furnitureS * extraFactor - extrasS);
+  const totalS = gross + lordshipS;
   return {
     groundArea: groundArea(b),
     totalArea: totalFloorArea(b),
@@ -138,9 +180,28 @@ export function buildingCost(b: Building, rules: RulePrices, variants: RuleVaria
     heatingS: heatingS * extraFactor,
     orielsS: orielsS * extraFactor,
     extrasS,
+    motteS,
+    lordshipS,
     totalS,
     totalD: sToD(totalS, rules),
   };
+}
+
+/** Gebäudekosten wie in der Kostenliste (inkl. Ersparnis als Grundherr) */
+export function buildingCostP(b: Building, p: Project): BuildingCost {
+  return buildingCost(b, p.rules, p.variants, lordDiscount(p));
+}
+
+/** Preis einer Toröffnung je nach Art */
+export function gatePriceS(g: Gate, rules: RulePrices): number {
+  const x = ext(rules);
+  if (g.kind === 'Breites Tor') return num(x.wideGateS);
+  if (g.kind === 'Mannloch') return num(x.posternS);
+  return num(rules.gateS);
+}
+
+export function gateKindLabel(g: Gate): string {
+  return g.kind ?? 'Tor';
 }
 
 export function gatehouseCostS(gate: Gate, rules: RulePrices, variants: RuleVariants): number {
@@ -158,14 +219,25 @@ export function gatehouseCostS(gate: Gate, rules: RulePrices, variants: RuleVari
 export function enclosurePricePerStepS(p: Project): number {
   const e = p.infrastructure.enclosure;
   const r = p.rules;
+  const x = ext(r);
   if (e.type === 'Palisade') return num(r.palisadeS);
+  if (e.type === 'Holzwall') return num(x.holzwallS) + (e.chambers ? num(x.holzwallChambersS) : 0);
   if (e.type === 'Wehrmauer')
     return (
       num(r.wallS) +
       Math.floor(num(e.additionalHeightLevels)) * num(r.wallExtraHeightS) +
       num(e.additionalThickness) * num(r.wallExtraThicknessS)
     );
+  if (e.type === 'Wehrmauer massiv') {
+    const t = 1 + num(e.additionalThickness);
+    return t * (num(x.massiveWallS) + Math.floor(num(e.additionalHeightLevels)) * num(x.massiveWallExtraHeightS));
+  }
   return 0;
+}
+
+/** Zinnen sind nur auf Holzwall und Wehrmauern möglich (R&S S. 184) */
+export function crenellationAllowed(type: string): boolean {
+  return type === 'Holzwall' || type === 'Wehrmauer' || type === 'Wehrmauer massiv';
 }
 
 export function landPricePerAreaS(p: Project): number {
@@ -247,9 +319,14 @@ export function costLines(p: Project): CostLine[] {
   const v = p.variants;
   const defaultPhase = p.phases[0]?.name ?? UNDEFINED_PHASE;
 
+  const disc = lordDiscount(p);
+  const discFactor = 1 - disc;
+  const discNote = disc > 0 ? ` · ${p.lordship === 'grundherr' ? 'Grundherr' : 'Lehnsmann'} −${Math.round(disc * 100)} %` : '';
+  const firstInfra = lines.length;
+
   for (const b of p.buildings) {
     if (!isActive(b.status)) continue;
-    const c = buildingCost(b, r, v);
+    const c = buildingCost(b, r, v, disc);
     lines.push({
       id: `b-${b.id}`,
       group: 'Gebäude',
@@ -263,48 +340,106 @@ export function costLines(p: Project): CostLine[] {
       unit: 'Rechtschritt',
       unitPriceS: c.totalArea > 0 ? c.totalS / c.totalArea : 0,
       amountS: c.totalS,
-      source: 'S. 123–125',
+      source: `S. 123–125${b.outbuilding && !b.fortified ? ' · Nebengebäude R&S S. 182' : ''}${b.motte ? ' · Motte R&S S. 185' : ''}${discNote}`,
     });
   }
+  const infraStart = lines.length;
+  void firstInfra;
 
   const inf = p.infrastructure;
   const enc = inf.enclosure;
   const encPhase = enc.phase || defaultPhase;
   const encStatus = enc.status === 'bestehend' ? 'bestehend' : 'geplant';
-  const enclosed = enc.type !== 'Keine' && isActive(enc.status);
+  const encActive = isActive(enc.status);
+  const enclosed = enc.type !== 'Keine' && encActive;
+  const geo = enclosureGeometry(enclosureFrame(p), inf.gates);
+  const xr = ext(r);
   if (enclosed) {
-    const geo = enclosureGeometry(enclosureFrame(p), inf.gates);
     const price = enclosurePricePerStepS(p);
     lines.push({
       id: 'enclosure',
       edit: { key: 'enclosure', status: 'full' },
       group: 'Infrastruktur',
       category: enc.type,
-      label: `${enc.type} (Umfang ${fmtPlain(geo.perimeter)} − Tore ${fmtPlain(geo.openings)} Schritt)`,
+      label: `${enc.type}${enc.type === 'Holzwall' && enc.chambers ? ' (Kammern)' : ''} (Umfang ${fmtPlain(geo.perimeter)} − Tore ${fmtPlain(geo.openings)} Schritt)`,
       phase: encPhase,
       status: encStatus,
       quantity: geo.length,
       unit: 'Schritt',
       unitPriceS: price,
       amountS: geo.length * price,
-      source: 'S. 124–125',
+      source: enc.type === 'Holzwall' || enc.type === 'Wehrmauer massiv' ? 'R&S S. 183' : 'S. 124–125',
     });
+    const cren = enc.crenellation ?? 'keine';
+    if (cren !== 'keine' && crenellationAllowed(enc.type)) {
+      const cp = num(xr.crenellationS[cren]);
+      lines.push({
+        id: 'enclosure-crenellation',
+        edit: { key: 'enclosure', status: 'full' },
+        group: 'Infrastruktur',
+        category: 'Zinnenwehr',
+        label: `Zinnenwehr (${cren})`,
+        phase: encPhase,
+        status: encStatus,
+        quantity: geo.length,
+        unit: 'Schritt',
+        unitPriceS: cp,
+        amountS: geo.length * cp,
+        source: 'R&S S. 184',
+      });
+      if (enc.hoarding && cren === 'Stein') {
+        lines.push({
+          id: 'enclosure-hoarding',
+          edit: { key: 'enclosure', status: 'full' },
+          group: 'Infrastruktur',
+          category: 'Schanzkleid',
+          label: 'Schanzkleid',
+          phase: encPhase,
+          status: encStatus,
+          quantity: geo.length,
+          unit: 'Schritt',
+          unitPriceS: num(xr.hoardingS),
+          amountS: geo.length * num(xr.hoardingS),
+          source: 'R&S S. 184–185',
+        });
+      }
+    }
     for (const g of inf.gates) {
+      const gp = gatePriceS(g, r);
+      const wide = g.kind === 'Breites Tor';
       lines.push({
         id: `gate-${g.id}`,
         group: 'Infrastruktur',
-        category: 'Tor',
-        label: `Tor ${sideLabel(g.side)}`,
+        category: gateKindLabel(g),
+        label: `${gateKindLabel(g)} ${sideLabel(g.side)}`,
         refId: g.id,
         edit: { key: g.id, status: false },
         phase: g.phase || encPhase,
         status: encStatus,
         quantity: 1,
         unit: 'Stück',
-        unitPriceS: num(r.gateS),
-        amountS: num(r.gateS),
-        source: 'S. 125',
+        unitPriceS: gp,
+        amountS: gp,
+        source: g.kind && g.kind !== 'Tor' ? 'R&S S. 184' : 'S. 125',
       });
+      if (g.drawbridge && g.kind !== 'Mannloch') {
+        const dp = num(wide ? xr.drawbridgeS.wide : xr.drawbridgeS.normal);
+        lines.push({
+          id: `drawbridge-${g.id}`,
+          group: 'Infrastruktur',
+          category: 'Zugbrücke',
+          label: `Zugbrücke ${sideLabel(g.side)}`,
+          refId: g.id,
+          edit: { key: g.id, status: false },
+          phase: g.phase || encPhase,
+          status: encStatus,
+          quantity: 1,
+          unit: 'Stück',
+          unitPriceS: dp,
+          amountS: dp,
+          source: 'R&S S. 184',
+        });
+      }
       if (g.gatehouse && num(g.gatehouse.floors) > 0) {
         const gh = gatehouseCostS(g, r, v);
         lines.push({
@@ -322,8 +457,84 @@ export function costLines(p: Project): CostLine[] {
           amountS: gh,
           source: 'S. 124–125',
         });
+        if (g.portcullis && g.kind !== 'Mannloch') {
+          const pp = num(wide ? xr.portcullisS.wide : xr.portcullisS.normal);
+          lines.push({
+            id: `portcullis-${g.id}`,
+            group: 'Infrastruktur',
+            category: 'Fallgatter',
+            label: `Fallgatter ${sideLabel(g.side)}`,
+            refId: g.id,
+            edit: { key: g.id, status: false },
+            phase: g.phase || encPhase,
+            status: encStatus,
+            quantity: 1,
+            unit: 'Stück',
+            unitPriceS: pp,
+            amountS: pp,
+            source: 'R&S S. 184',
+          });
+        }
       }
     }
+  }
+
+  // Erdwall und Graben (auch ohne Mauer möglich), Wassergraben als Verbindungsgraben
+  const ew = enc.earthwork;
+  if (ew?.enabled && encActive && num(ew.height) > 0) {
+    const h = num(ew.height);
+    const per = h * h * num(xr.earthworkS) + (ew.stakes ? num(xr.ditchStakesS) : 0);
+    lines.push({
+      id: 'earthwork',
+      edit: { key: 'enclosure', status: 'full' },
+      group: 'Infrastruktur',
+      category: 'Erdwall und Graben',
+      label: `Erdwall und Graben (${fmtPlain(h)} Schritt${ew.stakes ? ', mit Spitzpfählen' : ''})`,
+      phase: encPhase,
+      status: encStatus,
+      quantity: geo.perimeter,
+      unit: 'Schritt',
+      unitPriceS: per,
+      amountS: geo.perimeter * per,
+      source: 'R&S S. 183',
+    });
+    if (num(ew.waterLinkLength) > 0) {
+      const wp = h * h * num(xr.earthworkS);
+      lines.push({
+        id: 'moat-link',
+        edit: { key: 'enclosure', status: 'full' },
+        group: 'Infrastruktur',
+        category: 'Wassergraben',
+        label: `Wassergraben: Verbindung zum Gewässer (${fmtPlain(num(ew.waterLinkLength))} Schritt)`,
+        phase: encPhase,
+        status: encStatus,
+        quantity: num(ew.waterLinkLength),
+        unit: 'Schritt',
+        unitPriceS: wp,
+        amountS: num(ew.waterLinkLength) * wp,
+        source: 'R&S S. 183',
+      });
+    }
+  }
+
+  for (const t of inf.turrets ?? []) {
+    if (!isActive(t.status)) continue;
+    const tp = num(xr.turretS[t.material]);
+    lines.push({
+      id: `turret-${t.id}`,
+      group: 'Infrastruktur',
+      category: 'Türmchen',
+      label: `${t.name} (${t.material})`,
+      refId: t.id,
+      edit: { key: t.id, status: 'full' },
+      phase: t.phase || defaultPhase,
+      status: t.status,
+      quantity: 1,
+      unit: 'Stück',
+      unitPriceS: tp,
+      amountS: tp,
+      source: 'R&S S. 184',
+    });
   }
 
   for (const w of inf.wells) {
@@ -419,11 +630,13 @@ export function costLines(p: Project): CostLine[] {
   for (const sw of inf.sewerSegments) {
     if (!isActive(sw.status)) continue;
     const len = polylineLength(sw.points);
-    const price = sw.customPriceS !== undefined ? num(sw.customPriceS) : num(r.sewerS[sw.ground]);
+    const secret = sw.kind === 'Geheimgang';
+    const price =
+      sw.customPriceS !== undefined ? num(sw.customPriceS) : num(secret ? xr.secretPassageS[sw.ground] : r.sewerS[sw.ground]);
     lines.push({
       id: `sewer-${sw.id}`,
       group: 'Infrastruktur',
-      category: 'Kanal',
+      category: secret ? 'Geheimgang' : 'Kanal',
       label: sw.name,
       refId: sw.id,
       edit: { key: sw.id, status: 'full' },
@@ -433,8 +646,17 @@ export function costLines(p: Project): CostLine[] {
       unit: 'Schritt',
       unitPriceS: price,
       amountS: len * price,
-      source: 'S. 124',
+      source: secret ? 'R&S S. 185' : 'S. 124',
     });
+  }
+
+  // Ersparnis als Grundherr/Lehnsmann auf alle Infrastruktur-Baukosten (manuelle Zusatzkosten ausgenommen)
+  if (disc > 0) {
+    for (const l of lines.slice(infraStart)) {
+      l.amountS *= discFactor;
+      l.unitPriceS *= discFactor;
+      l.source += discNote;
+    }
   }
 
   if (num(inf.extrasD) > 0) {
@@ -486,6 +708,23 @@ export function costLines(p: Project): CostLine[] {
       unitPriceS: dToS(num(p.site.acquisitionExtrasD), r),
       amountS: dToS(num(p.site.acquisitionExtrasD), r),
       source: 'S. 121',
+    });
+  }
+  if (p.site.bribes && land.purchasedArea * land.pricePerAreaS > 0) {
+    const f = num(xr.bribeFactor);
+    lines.push({
+      id: 'land-bribes',
+      group: 'Grundstück',
+      category: 'Bestechungen',
+      label: `Bestechungen / Geschenke (${fmtPlain(f * 100)} % des Bodenpreises)`,
+      edit: landEdit,
+      phase: landPhase,
+      status: landStatus,
+      quantity: land.purchasedArea,
+      unit: 'Rechtschritt',
+      unitPriceS: land.pricePerAreaS * f,
+      amountS: land.purchasedArea * land.pricePerAreaS * f,
+      source: 'R&S S. 178',
     });
   }
   if (p.site.citizenship.enabled && num(p.site.citizenship.townInhabitants) > 0) {

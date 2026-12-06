@@ -13,7 +13,7 @@ import {
   enclosureFrame,
   EPS,
 } from '../geometry/geometry';
-import { floorDims, groundArea, isActive, landSummary, num, onPurchasedLand, sideLabel, summarize } from './costs';
+import { crenellationAllowed, floorDims, groundArea, isActive, landSummary, num, onPurchasedLand, sideLabel, summarize } from './costs';
 import { populationSummary } from '../population/population';
 
 export type IssueLevel = 'fehler' | 'warnung' | 'hinweis';
@@ -35,12 +35,17 @@ export function canRestOn(upper: Material, lower: Material): boolean {
     case 'Bohlenbau':
       return true;
     case 'Fachwerk':
-      return lower === 'Fachwerk' || MASONRY.includes(lower);
+      return lower === 'Fachwerk' || MASONRY.includes(lower) || lower === 'Schüttmauern' || lower === 'Zwergenguss';
     case 'Lehmbau':
-      return lower === 'Lehmbau' || MASONRY.includes(lower);
+      return lower === 'Lehmbau' || MASONRY.includes(lower) || lower === 'Schüttmauern' || lower === 'Zwergenguss';
     case 'Steinbau':
     case 'Edler Steinbau':
-      return MASONRY.includes(lower);
+      return MASONRY.includes(lower) || lower === 'Zwergenguss';
+    // R&S S. 182: Schüttwerk nur auf Schüttwerk oder (gleich dickem) Mauerwerk, Gussstein nur auf Gussstein
+    case 'Schüttmauern':
+      return lower === 'Schüttmauern' || MASONRY.includes(lower);
+    case 'Zwergenguss':
+      return lower === 'Zwergenguss';
   }
 }
 
@@ -85,6 +90,22 @@ export function buildingIssues(b: Building, _p?: Project): Issue[] {
   if (b.unusual) add('hinweis', 'unusual', 'Regional unübliche Bauweise: Spielleitung muss sie zulassen; Baumeister nötig.', 'S. 123');
   if (b.floors.some((f) => f.material === 'Edler Steinbau'))
     add('hinweis', 'edel', 'Edler Steinbau: Preis „150 S bzw. 250 S und mehr“ – ggf. Regelpreis anpassen.', 'S. 123');
+  // Ritterburgen & Spelunken
+  if (b.fortified && b.floors.some((f) => f.material === 'Bretterbau'))
+    add('warnung', 'bretter-wehr', 'Bretterbau ist für Befestigungen untauglich.', 'R&S S. 181');
+  if (b.fortified && b.floors.some((f) => f.material === 'Edler Steinbau') && _p?.ruleBook === 'rus')
+    add('hinweis', 'edel-wehr', 'Für befestigten edlen Steinbau nennt R&S keinen eigenen Preis – gerechnet: Grundpreis × Befestigungsfaktor.', 'R&S S. 182');
+  if (b.outbuilding && b.fortified)
+    add('hinweis', 'outb-fort', 'Als befestigt markiert – der Nachlass für unbefestigte Nebengebäude entfällt.', 'R&S S. 182');
+  if (b.outbuilding && !b.fortified && b.floors.some((f) => f.material === 'Schüttmauern'))
+    add('warnung', 'outb-schuett', 'Unbefestigte Nebengebäude: Schüttwerkmauern sind nicht wählbar.', 'R&S S. 182');
+  if (b.floors.some((f) => f.material === 'Zwergenguss'))
+    add('hinweis', 'guss', 'Zwergenguss: nur mit einem Zwergenbaumeister möglich; Preis „jenseits der 1.000 S, meist ein Vielfaches“.', 'R&S S. 182');
+  if (b.motte) {
+    if (b.floors.some((f) => !['Bretterbau', 'Bohlenbau', 'Fachwerk', 'Lehmbau'].includes(f.material)))
+      add('warnung', 'motte-mat', 'Eine Motte trägt nur Holz-, Fachwerk- oder Lehmziegelbauten – Stein wäre zu schwer.', 'R&S S. 185');
+    if (!(num(b.motte.height) > 0)) add('hinweis', 'motte-h', 'Motte ohne Höhe – es entstehen keine Kosten.', 'R&S S. 185');
+  }
 
   const ga = groundArea(b);
   if (num(b.basement.area) > ga + 1e-9) add('warnung', 'basement', 'Kellerfläche größer als EG-Fläche.');
@@ -168,6 +189,22 @@ export function projectIssues(p: Project): Issue[] {
     if (Math.abs(g.width - p.rules.gateStandardWidth) > 1e-9)
       out.push({ id: `gatew-${g.id}`, level: 'hinweis', message: `Tor ${sideLabel(g.side)}: Breite ${fmt(g.width)} Schritt weicht vom Standard (${p.rules.gateStandardWidth}) ab; Preis bleibt Regelpreis je Tor.`, refId: g.id, source: 'S. 125' });
   }
+  for (const g of inf.gates) {
+    if (g.portcullis && !(g.gatehouse && g.gatehouse.floors > 0))
+      out.push({ id: `portc-${g.id}`, level: 'warnung', message: `Tor ${sideLabel(g.side)}: Ein Fallgatter setzt ein Torhaus voraus – wird nicht berechnet.`, refId: g.id, source: 'R&S S. 184' });
+    if (g.kind === 'Mannloch' && (g.drawbridge || g.portcullis))
+      out.push({ id: `postern-${g.id}`, level: 'hinweis', message: `Mannloch ${sideLabel(g.side)}: Zugbrücke/Fallgatter werden beim Mannloch nicht berechnet.`, refId: g.id });
+  }
+  const enc = inf.enclosure;
+  if ((enc.crenellation ?? 'keine') !== 'keine' && !crenellationAllowed(enc.type))
+    out.push({ id: 'cren-type', level: 'warnung', message: 'Zinnenwehr ist nur auf Holzwall mit Schüttwerk oder Wehrmauern möglich – wird nicht berechnet.', source: 'R&S S. 184' });
+  if (enc.hoarding && enc.crenellation !== 'Stein')
+    out.push({ id: 'hoard', level: 'warnung', message: 'Ein Schanzkleid kann nur über Zinnenmauern aus Stein errichtet werden – wird nicht berechnet.', source: 'R&S S. 184' });
+  for (const sw of inf.sewerSegments)
+    if (sw.kind === 'Geheimgang' && sw.ground === 'nass')
+      out.push({ id: `secret-${sw.id}`, level: 'hinweis', message: `${sw.name}: In sehr nassem oder sumpfigem Boden sind keine Geheimgänge möglich.`, refId: sw.id, source: 'R&S S. 185' });
+  if (p.lordship && p.lordship !== 'keine')
+    out.push({ id: 'lordship', level: 'hinweis', message: `Bauherr als ${p.lordship === 'grundherr' ? 'Grundherr: alle Baukosten halbiert (Frondienste)' : 'lehnsverbundener Adliger: ein Viertel gespart'}. Auslegung: Möbel und manuelle Zusatzkosten sind ausgenommen.`, source: 'R&S S. 186' });
   if (inf.enclosure.type === 'Keine' && inf.gates.length > 0)
     out.push({ id: 'gates-no-enclosure', level: 'hinweis', message: `Keine Umfriedung: ${inf.gates.length} Tore/Torhäuser bleiben als freie Objekte sichtbar, werden aber nicht berechnet.` });
   if (inf.enclosure.type === 'Palisade' && inf.gates.some((g) => g.gatehouse && g.gatehouse.material === 'Stein'))
@@ -182,7 +219,8 @@ export function projectIssues(p: Project): Issue[] {
       out.push({ id: `wello-${w.id}`, level: 'warnung', message: `${w.name} liegt außerhalb des erworbenen Grundes.`, refId: w.id });
   }
   if (inf.sewerSegments.length > 0)
-    out.push({ id: 'sewer', level: 'hinweis', message: 'Kanalanschluss nur in wenigen Städten verfügbar und genehmigungspflichtig (Magistrat).', source: 'S. 124' });
+    if (inf.sewerSegments.some((x) => x.kind !== 'Geheimgang'))
+      out.push({ id: 'sewer', level: 'hinweis', message: 'Kanalanschluss nur in wenigen Städten verfügbar und genehmigungspflichtig (Magistrat).', source: 'S. 124' });
   for (const pv of inf.paving)
     if (!(pv.width > 0) || !(pv.depth > 0))
       out.push({ id: `pav-${pv.id}`, level: 'fehler', message: `${pv.name}: Fläche ist 0 oder ungültig.`, refId: pv.id });

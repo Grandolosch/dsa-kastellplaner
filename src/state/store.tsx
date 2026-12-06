@@ -12,6 +12,7 @@ export type SelectionKind =
   | 'building'
   | 'gate'
   | 'well'
+  | 'turret'
   | 'paving'
   | 'cwall'
   | 'sewer'

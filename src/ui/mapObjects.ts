@@ -64,8 +64,8 @@ export function snapshotFor(p: Project, kind: SelectionKind, id: string): MoveSn
     const r = getRect(p, kind, id);
     return r ? { kind, id, type: 'pos', x: r.x, y: r.y } : null;
   }
-  if (kind === 'well') {
-    const w = p.infrastructure.wells.find((x) => x.id === id);
+  if (kind === 'well' || kind === 'turret') {
+    const w = (kind === 'well' ? p.infrastructure.wells : p.infrastructure.turrets).find((x) => x.id === id);
     return w ? { kind, id, type: 'pos', x: w.x, y: w.y } : null;
   }
   if (kind === 'cwall' || kind === 'sewer') {
@@ -78,8 +78,8 @@ export function snapshotFor(p: Project, kind: SelectionKind, id: string): MoveSn
 
 export function applyMove(d: Draft<Project>, s: MoveSnapshot, dx: number, dy: number): void {
   if (s.type === 'pos') {
-    if (s.kind === 'well') {
-      const w = d.infrastructure.wells.find((x) => x.id === s.id);
+    if (s.kind === 'well' || s.kind === 'turret') {
+      const w = (s.kind === 'well' ? d.infrastructure.wells : d.infrastructure.turrets).find((x) => x.id === s.id);
       if (w) {
         w.x = s.x + dx;
         w.y = s.y + dy;
@@ -139,6 +139,7 @@ export function kindOfId(p: Project, id: string): SelectionKind | null {
   const inf = p.infrastructure;
   if (inf.gates.some((x) => x.id === id)) return 'gate';
   if (inf.wells.some((x) => x.id === id)) return 'well';
+  if (inf.turrets.some((x) => x.id === id)) return 'turret';
   if (inf.paving.some((x) => x.id === id)) return 'paving';
   if (inf.courtyardWalls.some((x) => x.id === id)) return 'cwall';
   if (inf.sewerSegments.some((x) => x.id === id)) return 'sewer';
@@ -157,6 +158,10 @@ export function objectBounds(p: Project, kind: SelectionKind, id: string): Rect 
     case 'well': {
       const w = inf.wells.find((x) => x.id === id);
       return w ? { x: w.x - 1.5, y: w.y - 1.5, width: 3, depth: 3 } : null;
+    }
+    case 'turret': {
+      const t = inf.turrets.find((x) => x.id === id);
+      return t ? { x: t.x - 1.5, y: t.y - 1.5, width: 3, depth: 3 } : null;
     }
     case 'gate': {
       const g = inf.gates.find((x) => x.id === id);

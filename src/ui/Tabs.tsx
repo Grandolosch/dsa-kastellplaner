@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useStore, isSelected } from '../state/store';
-import { buildingCost, linePaidD, paymentState, sToD, type CostGroup } from '../rules/costs';
+import { buildingCost, buildingCostP, linePaidD, paymentState, sToD, type CostGroup } from '../rules/costs';
 import { PaidCell, paidClass } from './PaidCell';
 import { formatArea, formatD, formatNum } from './format';
 import { CATEGORY_LABELS, categoryLabel } from './colors';
@@ -81,7 +81,7 @@ function BuildingTable() {
   const lineOf = new Map(derived.lines.map((l) => [l.id, l]));
   const rows = p.buildings.map((b) => {
     const line = lineOf.get(`b-${b.id}`);
-    return { b, c: buildingCost(b, p.rules, p.variants), rentD: buildingAnnualRentD(b, p), line, pay: line ? paymentState(p, line) : ('offen' as const) };
+    return { b, c: buildingCostP(b, p), rentD: buildingAnnualRentD(b, p), line, pay: line ? paymentState(p, line) : ('offen' as const) };
   });
   type Row = (typeof rows)[number];
   const { sort, th } = useSort<Row>({

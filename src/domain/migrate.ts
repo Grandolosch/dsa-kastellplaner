@@ -10,7 +10,7 @@ import type {
   Zone,
 } from './types';
 import { SCHEMA_VERSION } from './types';
-import { DEFAULT_VARIANTS, SOURCE_RULES } from '../rules/source';
+import { DEFAULT_VARIANTS, EXTENDED_DEFAULTS, SOURCE_RULES } from '../rules/source';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -209,6 +209,22 @@ function migrateV1(raw: Json): Json {
 
 const NO_INCOME = { mode: 'keine', amountD: 0, period: 'jahr', note: '' } as const;
 
+/**
+ * schemaVersion 3 → 4: erweiterte Regelpreise (Ritterburgen & Spelunken), neue Bauweisen
+ * Schüttmauern/Zwergenguss, Türmchen. Bestehende Preise bleiben unverändert (Regelwerk TTT).
+ */
+function migrateV3(raw: Json): Json {
+  const rules = raw.rules ?? {};
+  const materialsS = { ...(rules.materialsS ?? {}) };
+  for (const [k, v] of Object.entries(SOURCE_RULES.materialsS)) if (!materialsS[k]) materialsS[k] = clone(v);
+  return {
+    ...raw,
+    schemaVersion: 4,
+    rules: { ...rules, materialsS, extended: rules.extended ?? clone(EXTENDED_DEFAULTS) },
+    infrastructure: { ...(raw.infrastructure ?? {}), turrets: raw.infrastructure?.turrets ?? [] },
+  };
+}
+
 /** schemaVersion 2 → 3: Zonen erhalten einen (leeren) Ertragswert. */
 function migrateV2(raw: Json): Json {
   return {
@@ -239,6 +255,7 @@ export function loadProject(input: unknown): Project {
   if (version < 1) throw new ImportError(`Unbekannte schemaVersion ${version}.`);
   if (version === 1) data = migrateV1(data);
   if (data.schemaVersion === 2) data = migrateV2(data);
+  if (data.schemaVersion === 3) data = migrateV3(data);
   const result = projectSchema.safeParse(data);
   if (!result.success) {
     const issues = result.error.issues

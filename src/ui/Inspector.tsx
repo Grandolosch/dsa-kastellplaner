@@ -3,11 +3,12 @@ import { newItemPhase } from '../state/operations';
 import { BuildingEditor } from './BuildingEditor';
 import { CheckField, NumberField, Section, SelectField, TextField } from './controls';
 import { formatArea, formatD, formatLen, formatNum } from './format';
-import { BUILDING_STATUSES, GROUNDS, LAND_TYPES, ORIEL_TYPES, SIDES, DEFAULT_LEASE_RATE, ROAD_SURFACES } from '../domain/types';
+import { BUILDING_STATUSES, GROUNDS, LAND_TYPES, ORIEL_TYPES, SIDES, DEFAULT_LEASE_RATE, ROAD_SURFACES, ENCLOSURE_TYPES, GATE_KINDS, type Lordship } from '../domain/types';
 import type { Draft } from 'immer';
 import type { Project } from '../domain/types';
 import { enclosureGeometry, polylineLength, rectArea, sideLength, footprintRect, intersection, unionArea, enclosureFrame } from '../geometry/geometry';
-import { enclosurePricePerStepS, gatehouseCostS, landBought, landPricePerAreaS, landSummary, sideLabel, sToD, isActive } from '../rules/costs';
+import { crenellationAllowed, enclosurePricePerStepS, gatehouseCostS, gatePriceS, landBought, landPricePerAreaS, landSummary, sideLabel, sToD, isActive } from '../rules/costs';
+import { ext } from '../rules/source';
 import { newId, UNDEFINED_PHASE } from '../domain/defaults';
 import { IssueList } from './IssueList';
 import { PhaseSelect } from './PhaseSelect';
@@ -29,6 +30,8 @@ export function Inspector() {
       return <GateEditor id={sel.id} />;
     case 'well':
       return <WellEditor id={sel.id} />;
+    case 'turret':
+      return <TurretEditor id={sel.id} />;
     case 'paving':
       return <PavingEditor id={sel.id} />;
     case 'cwall':
@@ -167,6 +170,13 @@ export function SiteEditor() {
         {typeof p.site.customPricePerAreaS !== 'number' && <div className="kv"><span>Bodenpreis</span><span data-testid="land-price">{formatNum(landPricePerAreaS(p))} S/Rechtschritt</span></div>}
         <NumberField label="Zusätzlich erworbene Fläche (ohne Geometrie)" unit="Rechtschritt" min={0} value={p.site.additionalLandArea} onChange={(v) => u('site-add')((d) => void (d.site.additionalLandArea = v))} />
         <NumberField label="Geschenke / Erwerbsnebenkosten" unit="D" min={0} value={p.site.acquisitionExtrasD} onChange={(v) => u('site-ex')((d) => void (d.site.acquisitionExtrasD = v))} title="In einer Baronie mindestens etwa in Höhe des Bodenpreises (S. 121)" />
+        <CheckField
+          label={`Bestechungen/Geschenke in Höhe des Bodenpreises (R&S S. 178)`}
+          checked={!!p.site.bribes}
+          onChange={(v) => u('site-br')((d) => void (d.site.bribes = v || undefined))}
+          title="Im Ödland kommen „mindestens ebenso hohe Kosten für Bestechungen und Geschenke“ hinzu"
+          testId="land-bribes"
+        />
         <CheckField label="Bürgerrecht erwerben (1 H je Einwohner, S. 122)" checked={p.site.citizenship.enabled} onChange={(v) => u('site-cit')((d) => void (d.site.citizenship.enabled = v))} />
         {p.site.citizenship.enabled && (
           <NumberField label="Einwohner der Stadt" min={0} integer value={p.site.citizenship.townInhabitants} onChange={(v) => u('site-citn')((d) => void (d.site.citizenship.townInhabitants = v))} />
@@ -192,12 +202,60 @@ export function SiteEditor() {
           </div>
         )}
       </Section>
+      <Section title="Bauherr">
+        <SelectField
+          label="Rechtsstellung des Bauherrn (R&S S. 186)"
+          value={p.lordship ?? 'keine'}
+          options={[
+            { value: 'keine', label: 'kein Grundherr – volle Baukosten' },
+            { value: 'grundherr', label: `Grundherr (Frondienste) – −${Math.round(ext(p.rules).lordDiscount * 100)} %` },
+            { value: 'lehnsmann', label: `lehnsverbundener Adliger auf eigenem Land – −${Math.round(ext(p.rules).vassalDiscount * 100)} %` },
+          ]}
+          onChange={(v: Lordship) => u('lord')((d) => void (d.lordship = v === 'keine' ? undefined : v))}
+          title="Gilt für alle Baukosten (Gebäude und Infrastruktur); Möbel, manuelle Zusatzkosten und Grunderwerb sind ausgenommen (Auslegung)"
+          testId="lordship"
+        />
+      </Section>
       <Section title={enc.custom ? 'Umfriedung (eigene Maße)' : 'Umfriedung (automatisch entlang der Grundstücksgrenze)'}>
-        <SelectField label="Art" value={enc.type} options={['Keine', 'Palisade', 'Wehrmauer'] as const} onChange={(v) => u('enc-t')((d) => void (d.infrastructure.enclosure.type = v))} testId="enclosure-type" />
-        {enc.type === 'Wehrmauer' && (
+        <SelectField label="Art" value={enc.type} options={ENCLOSURE_TYPES} onChange={(v) => u('enc-t')((d) => void (d.infrastructure.enclosure.type = v))} testId="enclosure-type" />
+        {(enc.type === 'Wehrmauer' || enc.type === 'Wehrmauer massiv') && (
           <div className="grid2">
-            <NumberField label="Weitere 3-Schritt-Stockwerke" min={0} integer value={enc.additionalHeightLevels} onChange={(v) => u('enc-h')((d) => void (d.infrastructure.enclosure.additionalHeightLevels = v))} title="0 = 3 Schritt, 1 = 6 Schritt (160 S je Schritt und Stockwerk)" />
-            <NumberField label="Zusätzliche Dicke" unit="Schritt" min={0} value={enc.additionalThickness} onChange={(v) => u('enc-th')((d) => void (d.infrastructure.enclosure.additionalThickness = v))} title="Auslegung: +100 S je Schritt Länge und zusätzlichem Schritt Dicke" />
+            <NumberField label="Weitere 3-Schritt-Stockwerke" min={0} integer value={enc.additionalHeightLevels} onChange={(v) => u('enc-h')((d) => void (d.infrastructure.enclosure.additionalHeightLevels = v))} title={enc.type === 'Wehrmauer' ? '0 = 3 Schritt, 1 = 6 Schritt (160 S je Schritt und Stockwerk)' : '250 S je Schritt Dicke und Länge (R&S S. 183)'} />
+            <NumberField label="Zusätzliche Dicke" unit="Schritt" min={0} value={enc.additionalThickness} onChange={(v) => u('enc-th')((d) => void (d.infrastructure.enclosure.additionalThickness = v))} title={enc.type === 'Wehrmauer' ? 'Auslegung: +100 S je Schritt Länge und zusätzlichem Schritt Dicke' : 'Massiv: Preis je Schritt Dicke (R&S S. 183)'} />
+          </div>
+        )}
+        {enc.type === 'Holzwall' && (
+          <CheckField label="In Kammern geteilt (+20 S je Schritt)" checked={!!enc.chambers} onChange={(v) => u('enc-ch')((d) => void (d.infrastructure.enclosure.chambers = v || undefined))} title="Hölzerne Verbindungen zwischen äußerer und innerer Palisade (R&S S. 183)" />
+        )}
+        {crenellationAllowed(enc.type) && (
+          <div className="grid2">
+            <SelectField
+              label="Zinnenwehr (R&S S. 184)"
+              value={enc.crenellation ?? 'keine'}
+              options={[{ value: 'keine', label: 'keine' }, { value: 'Holz', label: `Holz (${ext(p.rules).crenellationS.Holz} S/Schritt)` }, { value: 'Stein', label: `Stein (${ext(p.rules).crenellationS.Stein} S/Schritt)` }]}
+              onChange={(v) => u('enc-cr')((d) => { d.infrastructure.enclosure.crenellation = v === 'keine' ? undefined : v; if (v !== 'Stein') d.infrastructure.enclosure.hoarding = undefined; })}
+              testId="enclosure-crenellation"
+            />
+            {enc.crenellation === 'Stein' && (
+              <CheckField label={`Schanzkleid (${ext(p.rules).hoardingS} S/Schritt)`} checked={!!enc.hoarding} onChange={(v) => u('enc-ho')((d) => void (d.infrastructure.enclosure.hoarding = v || undefined))} title="Überdachter, vorkragender Wehrgang über Steinzinnen (R&S S. 184)" />
+            )}
+          </div>
+        )}
+        <CheckField
+          label="Erdwall und Graben (R&S S. 183)"
+          checked={!!enc.earthwork?.enabled}
+          onChange={(v) => u('enc-ew')((d) => {
+            const e = d.infrastructure.enclosure;
+            e.earthwork = v ? { enabled: true, height: e.earthwork?.height || 2, stakes: e.earthwork?.stakes ?? false, waterLinkLength: e.earthwork?.waterLinkLength ?? 0 } : e.earthwork ? { ...e.earthwork, enabled: false } : undefined;
+          })}
+          title="Graben rund um die Anlage, Aushub innen als Wall; Kosten je Schritt = Höhe × Höhe × 10 S"
+          testId="earthwork"
+        />
+        {enc.earthwork?.enabled && (
+          <div className="grid2">
+            <NumberField label="Höhe/Tiefe" unit="Schritt" min={0} value={enc.earthwork.height} onChange={(v) => u('enc-ewh')((d) => void (d.infrastructure.enclosure.earthwork!.height = v))} testId="earthwork-height" />
+            <NumberField label="Wassergraben: Verbindung zum Gewässer" unit="Schritt" min={0} value={enc.earthwork.waterLinkLength} onChange={(v) => u('enc-eww')((d) => void (d.infrastructure.enclosure.earthwork!.waterLinkLength = v))} title="0 = trockener Graben; sonst Länge des Verbindungsgrabens (gleich tief)" />
+            <CheckField label="Angespitzte Hölzer im Graben (+2 S/Schritt)" checked={enc.earthwork.stakes} onChange={(v) => u('enc-ews')((d) => void (d.infrastructure.enclosure.earthwork!.stakes = v))} />
           </div>
         )}
         <CheckField
@@ -239,7 +297,7 @@ export function SiteEditor() {
           <span>Toröffnungen</span><span>− {formatLen(geo.openings)}</span>
           <span>Länge</span><span data-testid="enclosure-length">{formatLen(enc.type === 'Keine' ? 0 : geo.length)}</span>
           <span>Preis</span><span>{formatNum(enclosurePricePerStepS(p))} S/Schritt</span>
-          <span>Kosten</span><span>{formatD(enc.type === 'Keine' ? 0 : sToD(geo.length * enclosurePricePerStepS(p), p.rules))}</span>
+          <span>Kosten Umfriedung gesamt</span><span data-testid="enclosure-cost">{formatD(derived.lines.filter((l) => l.edit?.key === 'enclosure').reduce((a, l) => a + sToD(l.amountS, p.rules), 0))}</span>
         </div>
         {enc.type === 'Keine' && p.infrastructure.gates.length > 0 && (
           <div className="hint">Ohne Umfriedung werden Tore und Torhäuser nicht berechnet (im Plan blass dargestellt).</div>
@@ -249,8 +307,8 @@ export function SiteEditor() {
         <ul className="plain">
           {p.infrastructure.gates.map((g) => (
             <li key={g.id}>
-              <button className="link" onClick={() => select({ kind: 'gate', id: g.id })}>
-                Tor {sideLabel(g.side)} bei {formatNum(g.offset)} Schritt, {formatNum(g.width)} breit
+              <button className="link" data-testid={`gate-link-${g.id}`} onClick={() => select({ kind: 'gate', id: g.id })}>
+                {g.kind ?? 'Tor'} {sideLabel(g.side)} bei {formatNum(g.offset)} Schritt, {formatNum(g.width)} breit
                 {g.gatehouse ? `, Torhaus ${g.gatehouse.material} (${g.gatehouse.floors} G)` : ''}
               </button>
             </li>
@@ -282,7 +340,19 @@ function GateEditor({ id }: { id: string }) {
   const len = sideLength(enclosureFrame(p), g.side);
   return (
     <div className="editor">
-      <h2>Tor {sideLabel(g.side)}</h2>
+      <h2>{g.kind ?? 'Tor'} {sideLabel(g.side)}</h2>
+      <SelectField
+        label="Art (R&S S. 183–184)"
+        value={g.kind ?? 'Tor'}
+        options={GATE_KINDS}
+        onChange={(v) => set('kind', (x) => {
+          x.kind = v === 'Tor' ? undefined : v;
+          const xr = ext(p.rules);
+          x.width = v === 'Breites Tor' ? xr.wideGateWidth : v === 'Mannloch' ? xr.posternWidth : p.rules.gateStandardWidth;
+          if (v === 'Mannloch') { x.drawbridge = undefined; x.portcullis = undefined; }
+        })}
+        testId="gate-kind"
+      />
       <SelectField label="Seite" value={g.side} options={SIDES.map((s) => ({ value: s, label: sideLabel(s) }))} onChange={(v) => set('side', (x) => { x.side = v; x.offset = Math.min(x.offset, sideLength(enclosureFrame(p), v) - x.width / 2); })} />
       <NumberField label={`Lage der Tormitte (0–${formatNum(len)})`} unit="Schritt" min={0} max={len} value={g.offset} onChange={(v) => set('off', (x) => void (x.offset = v))} title="Nord/Süd: von Westen gemessen; West/Ost: von Norden gemessen" />
       <NumberField label="Breite" unit="Schritt" min={0.5} value={g.width} onChange={(v) => set('w', (x) => void (x.width = v))} title="Standard 3 Schritt (S. 125); Öffnung wird von der Umfriedung abgezogen" />
@@ -294,8 +364,14 @@ function GateEditor({ id }: { id: string }) {
           <NumberField label="Stockwerke inkl. EG" min={1} integer value={g.gatehouse.floors} onChange={(v) => set('ghf', (x) => void (x.gatehouse!.floors = v))} />
         </div>
       )}
+      {g.kind !== 'Mannloch' && (
+        <div className="grid2">
+          <CheckField label={`Zugbrücke (${formatNum(g.kind === 'Breites Tor' ? ext(p.rules).drawbridgeS.wide : ext(p.rules).drawbridgeS.normal)} S)`} checked={!!g.drawbridge} onChange={(v) => set('db', (x) => void (x.drawbridge = v || undefined))} testId="gate-drawbridge" />
+          <CheckField label={`Fallgatter (${formatNum(g.kind === 'Breites Tor' ? ext(p.rules).portcullisS.wide : ext(p.rules).portcullisS.normal)} S, nur mit Torhaus)`} checked={!!g.portcullis} onChange={(v) => set('pc', (x) => void (x.portcullis = v || undefined))} testId="gate-portcullis" />
+        </div>
+      )}
       <div className="kv">
-        <span>Tor</span><span>{formatD(p.infrastructure.enclosure.type === 'Keine' ? 0 : sToD(p.rules.gateS, p.rules))}</span>
+        <span>{g.kind ?? 'Tor'}</span><span>{formatD(p.infrastructure.enclosure.type === 'Keine' ? 0 : sToD(gatePriceS(g, p.rules), p.rules))}</span>
         <span>Torhaus</span><span>{formatD(p.infrastructure.enclosure.type === 'Keine' ? 0 : sToD(gatehouseCostS(g, p.rules, p.variants), p.rules))}</span>
         <span>Grundfläche Torhaus</span><span>ca. 2 × 4 Schritt (S. 125)</span>
       </div>
@@ -325,6 +401,34 @@ function WellEditor({ id }: { id: string }) {
       <PhaseSelect value={w.phase} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
       <div className="kv"><span>Kosten</span><span>{formatD(sToD(w.priceS * (w.terrainFactor || 1), p.rules))}</span></div>
       <button className="danger" onClick={() => { update((d) => { d.infrastructure.wells = d.infrastructure.wells.filter((x) => x.id !== id); }); select(null); }}>Löschen</button>
+    </div>
+  );
+}
+
+function TurretEditor({ id }: { id: string }) {
+  const { project: p, update, select } = useStore();
+  const t = p.infrastructure.turrets.find((x) => x.id === id);
+  if (!t) return null;
+  const set = (key: string, f: (x: NonNullable<typeof t>) => void) =>
+    update((d) => { const x = d.infrastructure.turrets.find((y) => y.id === id); if (x) f(x); }, `turret:${id}:${key}`);
+  const price = ext(p.rules).turretS[t.material];
+  return (
+    <div className="editor" data-testid="turret-editor">
+      <h2>{t.name}</h2>
+      <TextField label="Name" value={t.name} onChange={(v) => set('n', (x) => void (x.name = v))} />
+      <div className="grid2">
+        <SelectField label="Material" value={t.material} options={ORIEL_TYPES} onChange={(v) => set('m', (x) => void (x.material = v))} testId="turret-material" />
+        <SelectField label="Status" value={t.status} options={BUILDING_STATUSES} onChange={(v) => set('s', (x) => void (x.status = v))} />
+        <NumberField label="X (Mitte)" unit="Schritt" value={t.x} onChange={(v) => set('x', (x) => void (x.x = v))} />
+        <NumberField label="Y (Mitte)" unit="Schritt" value={t.y} onChange={(v) => set('y', (x) => void (x.y = v))} />
+      </div>
+      <PhaseSelect value={t.phase} onChange={(v) => set('ph', (x) => void (x.phase = v))} />
+      <div className="kv">
+        <span>Grundfläche</span><span>1,5 × 1,5 Schritt, drei Stockwerke</span>
+        <span>Preis</span><span>{formatNum(price)} S = {formatD(sToD(price, p.rules))} (R&S S. 184)</span>
+      </div>
+      <p className="muted small">Türmchen dienen als Aussichtspunkte und stützen lange Mauern.</p>
+      <button className="danger" onClick={() => { update((d) => { d.infrastructure.turrets = d.infrastructure.turrets.filter((x) => x.id !== id); }); select(null); }}>Löschen</button>
     </div>
   );
 }
@@ -379,7 +483,8 @@ function LineEditor({ id, kind }: { id: string; kind: 'cwall' | 'sewer' }) {
     }, `line:${id}:${key}`);
   const len = polylineLength(l.points);
   const sewer = kind === 'sewer' ? p.infrastructure.sewerSegments.find((x) => x.id === id)! : null;
-  const priceS = sewer ? (sewer.customPriceS ?? p.rules.sewerS[sewer.ground]) : p.rules.courtyardWallS;
+  const secret = sewer?.kind === 'Geheimgang';
+  const priceS = sewer ? (sewer.customPriceS ?? (secret ? ext(p.rules).secretPassageS[sewer.ground] : p.rules.sewerS[sewer.ground])) : p.rules.courtyardWallS;
   return (
     <div className="editor">
       <h2>{l.name}</h2>
@@ -390,6 +495,13 @@ function LineEditor({ id, kind }: { id: string; kind: 'cwall' | 'sewer' }) {
       </div>
       {sewer && (
         <div className="grid2">
+          <SelectField
+            label="Art"
+            value={sewer.kind ?? 'Kanal'}
+            options={[{ value: 'Kanal', label: 'Kanal (Abwasser, S. 124)' }, { value: 'Geheimgang', label: 'Geheimgang (R&S S. 185)' }]}
+            onChange={(v) => set('kind', (x) => void ((x as Draft<NonNullable<typeof sewer>>).kind = v === 'Kanal' ? undefined : v))}
+            testId="line-kind"
+          />
           <SelectField label="Boden" value={sewer.ground} options={GROUNDS} onChange={(v) => set('g', (x) => void ((x as Draft<NonNullable<typeof sewer>>).ground = v))} />
           <NumberField label="Individueller Preis" unit="S/Schritt" min={0} value={sewer.customPriceS ?? 0} onChange={(v) => set('cp', (x) => void ((x as Draft<NonNullable<typeof sewer>>).customPriceS = v > 0 ? v : undefined))} title="0 = Regelpreis; Fels 600–1.000 S" />
         </div>

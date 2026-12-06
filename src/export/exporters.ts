@@ -1,7 +1,7 @@
 import type { Project } from '../domain/types';
-import { buildingCost, costLines, linePaidD, paymentState, summarize, sToD, landSummary } from '../rules/costs';
+import { buildingCost, buildingCostP, costLines, linePaidD, paymentState, summarize, sToD, landSummary } from '../rules/costs';
 import { footprintRect, gateCenter, gatehouseRect, gateInterval, niceLength, enclosureFrame } from '../geometry/geometry';
-import { RULE_META, getRuleValue, SOURCE_RULES, VARIANT_INFO } from '../rules/source';
+import { RULE_BOOKS, RULE_META, getRuleValue, sourceRules, VARIANT_INFO } from '../rules/source';
 import { populationSummary } from '../population/population';
 import { projectIssues } from '../rules/checks';
 import { buildingAnnualRentD, incomeSummary, zoneAnnualIncomeD, zoneLandValueD } from '../rules/income';
@@ -27,7 +27,7 @@ function csvCell(v: string | number): string {
 export function buildingsCsv(p: Project): string {
   const head = ['ID', 'Name', 'Kategorie', 'Status', 'Phase', 'X (Schritt)', 'Y (Schritt)', 'Breite (Schritt)', 'Tiefe (Schritt)', 'Drehung (°)', 'Geschosse', 'Material', 'Nutzfläche (Rechtschritt)', 'Rohbau (D)', 'Möbel (D)', 'Dach (D)', 'Fenster (D)', 'Keller (D)', 'Heizung (D)', 'Erker (D)', 'Sonstiges (D)', 'Summe (D)'];
   const rows = p.buildings.map((b) => {
-    const c = buildingCost(b, p.rules, p.variants);
+    const c = buildingCostP(b, p);
     const d = (s: number) => de2(sToD(s, p.rules));
     return [b.id, b.name, b.category, b.status, b.phase, b.x, b.y, b.width, b.depth, b.rotation, b.floors.length, b.floors.map((f) => f.material).join(' / '), c.totalArea, d(c.shellS), d(c.furnitureS), d(c.roofS), d(c.windowsS), d(c.basementS), d(c.heatingS), d(c.orielsS), d(c.extrasS), de2(c.totalD)];
   });
@@ -103,8 +103,9 @@ export function renderPlanSvg(p: Project, opt: SvgOptions): { svg: string; width
   // Umfriedung mit Toröffnungen
   const enc = p.infrastructure.enclosure;
   if (enc.type !== 'Keine') {
-    const sw = enc.type === 'Wehrmauer' ? 1 + enc.additionalThickness : 0.6;
-    const col = enc.type === 'Wehrmauer' ? '#6d6a63' : '#7a5a35';
+    const massive = enc.type === 'Wehrmauer' || enc.type === 'Wehrmauer massiv';
+    const sw = massive ? 1 + enc.additionalThickness : enc.type === 'Holzwall' ? 2 : 0.6;
+    const col = massive ? (enc.type === 'Wehrmauer massiv' ? '#55524c' : '#6d6a63') : '#7a5a35';
     const fr = enclosureFrame(p);
     const sides = [
       { side: 'north' as const, x: fr.x, y: fr.y, dx: 1, dy: 0, len: fr.width },
@@ -147,6 +148,7 @@ export function renderPlanSvg(p: Project, opt: SvgOptions): { svg: string; width
   for (const l of p.infrastructure.courtyardWalls) parts.push(`<polyline points="${l.points.map((pt) => `${pt.x},${pt.y}`).join(' ')}" fill="none" stroke="#7d7466" stroke-width="0.5"/>`);
   for (const l of p.infrastructure.sewerSegments) parts.push(`<polyline points="${l.points.map((pt) => `${pt.x},${pt.y}`).join(' ')}" fill="none" stroke="#4f7a8a" stroke-width="0.35" stroke-dasharray="1.2 0.6"/>`);
   for (const w of p.infrastructure.wells) parts.push(`<circle cx="${w.x}" cy="${w.y}" r="1.2" fill="#8fb3c9" stroke="#2b3a4a" stroke-width="0.15"/>`);
+  for (const t of p.infrastructure.turrets) if (t.status !== 'abgewählt') parts.push(`<rect x="${t.x - 0.75}" y="${t.y - 0.75}" width="1.5" height="1.5" fill="${t.material === 'Stein' ? '#a9a39a' : '#b8956a'}" stroke="#2b3a4a" stroke-width="0.15"/>`);
 
   // Maßstabsleiste in Weltkoordinaten
   const barLen = niceLength(p.site.width / 4);
@@ -227,7 +229,7 @@ export async function buildXlsx(p: Project): Promise<ArrayBuffer> {
   ];
   bs.getRow(1).font = bold;
   for (const b of p.buildings) {
-    const c = buildingCost(b, p.rules, p.variants);
+    const c = buildingCostP(b, p);
     const d = (x: number) => sToD(x, p.rules);
     const r = bs.addRow([
       b.id, b.name, b.category, b.status, b.phase, b.x, b.y, b.width, b.depth, b.rotation,
@@ -311,6 +313,7 @@ export async function buildXlsx(p: Project): Promise<ArrayBuffer> {
   for (const g of inf.gates) is.addRow([g.id, `${g.side} / ${g.offset} / ${g.width}`, g.gatehouse ? `${g.gatehouse.material}, ${g.gatehouse.floors} Geschosse` : '–']);
   is.addRow(['Brunnen', 'X / Y', 'Preis S × Faktor']).font = bold;
   for (const w of inf.wells) is.addRow([w.name, `${w.x} / ${w.y}`, `${w.priceS} × ${w.terrainFactor}`]);
+  for (const t of inf.turrets ?? []) is.addRow([t.name, `${t.x} / ${t.y}`, `Türmchen ${t.material}`]);
   is.addRow(['Pflaster', 'X / Y / B / T', 'Status']).font = bold;
   for (const pv of inf.paving) is.addRow([pv.name, `${pv.x} / ${pv.y} / ${pv.width} / ${pv.depth}`, pv.status]);
   is.addRow(['Hofmauern / Kanäle', 'Punkte', '']).font = bold;
@@ -319,7 +322,10 @@ export async function buildXlsx(p: Project): Promise<ArrayBuffer> {
   const rs = wb.addWorksheet('Regelpreise');
   rs.columns = [{ header: 'Regel', width: 36 }, { header: 'Wert', width: 10 }, { header: 'Original', width: 10 }, { header: 'Einheit', width: 30 }, { header: 'Art', width: 16 }, { header: 'Seite', width: 18 }, { header: 'Anmerkung', width: 60 }];
   rs.getRow(1).font = bold;
-  for (const m of RULE_META) rs.addRow([m.label, getRuleValue(p.rules, m.path), getRuleValue(SOURCE_RULES, m.path), m.unit, m.kind, m.page, m.note ?? '']);
+  const book = p.ruleBook ?? 'ttt';
+  rs.addRow([`Regelwerk: ${RULE_BOOKS[book].label}`]);
+  for (const m of RULE_META.filter((x) => !x.only || x.only === book))
+    rs.addRow([m.label, getRuleValue(p.rules, m.path), getRuleValue(sourceRules(book), m.path), m.unit, m.kind, [m.page !== '–' ? `TTT ${m.page}` : '', m.rus ? `R&S ${m.rus}` : ''].filter(Boolean).join(' · '), m.note ?? '']);
   rs.addRow([]);
   rs.addRow(['Variante', 'Gewählt']).font = bold;
   for (const [k, info] of Object.entries(VARIANT_INFO)) rs.addRow([info.label, (info.options as Record<string, string>)[(p.variants as unknown as Record<string, string>)[k]]]);

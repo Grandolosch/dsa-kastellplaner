@@ -490,6 +490,17 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
           <Enclosure p={p} px={px} />
         </g>
 
+        {/* Motten unter Gebäuden */}
+        {p.buildings.filter((b) => b.motte).map((b) => {
+          const r = footprintRect(b);
+          const m = 2 + Math.min(6, b.motte!.height);
+          return (
+            <ellipse key={`motte-${b.id}`} cx={r.x + r.width / 2} cy={r.y + r.depth / 2} rx={r.width / 2 + m} ry={r.depth / 2 + m} fill="var(--motte)" stroke="var(--line)" strokeWidth={px} strokeDasharray={`${3 * px} ${2 * px}`} opacity={dim(b.phase)} pointerEvents="none">
+              <title>{`Motte ${b.motte!.height} Schritt`}</title>
+            </ellipse>
+          );
+        })}
+
         {/* Gebäude */}
         {p.buildings.map((b) => (
           <BuildingShape
@@ -540,9 +551,9 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
                 points={pts}
                 fill="none"
                 pointerEvents="none"
-                stroke={sel ? 'var(--sel)' : kind === 'cwall' ? 'var(--cwall)' : 'var(--sewer)'}
+                stroke={sel ? 'var(--sel)' : kind === 'cwall' ? 'var(--cwall)' : (l as { kind?: string }).kind === 'Geheimgang' ? 'var(--secret)' : 'var(--sewer)'}
                 strokeWidth={kind === 'cwall' ? Math.max(0.5, 3 * px) : 2 * px}
-                strokeDasharray={kind === 'sewer' ? `${5 * px} ${3 * px}` : undefined}
+                strokeDasharray={kind === 'sewer' ? ((l as { kind?: string }).kind === 'Geheimgang' ? `${2 * px} ${3 * px}` : `${5 * px} ${3 * px}`) : undefined}
               />
               {sel &&
                 l.points.map((pt, i) => (
@@ -569,6 +580,18 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
               <circle cx={w.x} cy={w.y} r={1.2} fill="var(--well)" stroke={sel ? 'var(--sel)' : 'var(--line)'} strokeWidth={(sel ? 2.5 : 1) * px} />
               <circle cx={w.x} cy={w.y} r={0.5} fill="var(--well-inner)" pointerEvents="none" />
               <title>{w.name}</title>
+            </g>
+          );
+        })}
+
+        {/* Türmchen (1,5 × 1,5 Schritt) */}
+        {p.infrastructure.turrets.map((t) => {
+          const sel = isSelected(selection, 'turret', t.id);
+          return (
+            <g key={t.id} opacity={dim(t.phase) * (t.status === 'abgewählt' ? 0.4 : 1)} onPointerDown={(e) => startObject(e, 'turret', t.id)} className="obj turret" data-testid={`turret-${t.id}`}>
+              <rect x={t.x - 0.75} y={t.y - 0.75} width={1.5} height={1.5} fill={`var(--turret-${t.material === 'Stein' ? 'stone' : 'wood'})`} stroke={sel ? 'var(--sel)' : 'var(--line)'} strokeWidth={(sel ? 2.5 : 1) * px} />
+              <rect x={t.x - 1.5} y={t.y - 1.5} width={3} height={3} fill="transparent" />
+              <title>{`${t.name} (${t.material})`}</title>
             </g>
           );
         })}
@@ -752,7 +775,8 @@ function Enclosure({ p, px }: { p: Project; px: number }) {
   if (enc.type === 'Keine') {
     return <rect x={0} y={0} width={p.site.width} height={p.site.depth} fill="none" stroke="var(--boundary)" strokeWidth={px} strokeDasharray={`${4 * px} ${3 * px}`} pointerEvents="none" />;
   }
-  const thickness = enc.type === 'Wehrmauer' ? Math.max(1, 1 + enc.additionalThickness) : Math.max(0.6, 3 * px);
+  const massive = enc.type === 'Wehrmauer' || enc.type === 'Wehrmauer massiv';
+  const thickness = massive ? Math.max(1, 1 + enc.additionalThickness) : enc.type === 'Holzwall' ? 2 : Math.max(0.6, 3 * px);
   const segs: [Point, Point][] = [];
   const sides: { side: 'north' | 'south' | 'west' | 'east'; from: Point; dir: Point }[] = [
     { side: 'north', from: { x: fr.x, y: fr.y }, dir: { x: 1, y: 0 } },
@@ -773,8 +797,24 @@ function Enclosure({ p, px }: { p: Project; px: number }) {
     }
     if (cur < len) segs.push([pointAlong(sd.from, sd.dir, cur), pointAlong(sd.from, sd.dir, len)]);
   }
+  const ew = enc.earthwork?.enabled && enc.earthwork.height > 0 ? enc.earthwork : null;
+  const off = ew ? thickness / 2 + ew.height / 2 + 0.5 : 0;
   return (
     <g pointerEvents="none">
+      {ew && (
+        <rect
+          data-testid="earthwork-ring"
+          x={fr.x - off}
+          y={fr.y - off}
+          width={w + 2 * off}
+          height={d + 2 * off}
+          fill="none"
+          stroke={ew.waterLinkLength > 0 ? 'var(--moat)' : 'var(--ditch)'}
+          strokeWidth={ew.height}
+        >
+          <title>{`Erdwall und Graben, ${ew.height} Schritt${ew.waterLinkLength > 0 ? ' (Wassergraben)' : ''}`}</title>
+        </rect>
+      )}
       {segs.map(([a, b], i) => (
         <line
           key={i}
@@ -782,7 +822,7 @@ function Enclosure({ p, px }: { p: Project; px: number }) {
           y1={a.y}
           x2={b.x}
           y2={b.y}
-          stroke={enc.type === 'Wehrmauer' ? 'var(--wall)' : 'var(--palisade)'}
+          stroke={massive ? (enc.type === 'Wehrmauer massiv' ? 'var(--wall-massive)' : 'var(--wall)') : 'var(--palisade)'}
           strokeWidth={thickness}
           strokeLinecap="square"
           strokeDasharray={enc.type === 'Palisade' ? `${0.6} ${0.25}` : undefined}
@@ -954,6 +994,7 @@ function useMapLabels(
       }
     }
     p.infrastructure.wells.forEach((w) => shapes.push({ id: w.id, z: 7, box: { x: w.x - 1.2, y: w.y - 1.2, w: 2.4, h: 2.4 } }));
+    p.infrastructure.turrets.forEach((t) => shapes.push({ id: t.id, z: 7, box: { x: t.x - 0.75, y: t.y - 0.75, w: 1.5, h: 1.5 } }));
 
     const above = (id: string, z: number, owner: Box) =>
       shapes.filter((sh) => sh.z > z && sh.id !== id && intersects(sh.box, owner)).map((sh) => sh.box);
@@ -986,6 +1027,11 @@ function useMapLabels(
         const owner = { x: w.x - 1.2, y: w.y - 1.2, w: 2.4, h: 2.4 };
         const avoid = shapes.filter((sh) => sh.z >= 5 && sh.id !== w.id).map((sh) => sh.box);
         reqs.push({ id: w.id, className: 'well-label', owner, lines: [{ text: w.kind === 'Zisterne' ? 'Zisterne' : 'Brunnen', scale: 0.85 }], placement: 'point', avoid, opacity: dimOf(w.phase) });
+      }
+      for (const t of p.infrastructure.turrets) {
+        const owner = { x: t.x - 0.75, y: t.y - 0.75, w: 1.5, h: 1.5 };
+        const avoid = shapes.filter((sh) => sh.z >= 5 && sh.id !== t.id).map((sh) => sh.box);
+        reqs.push({ id: t.id, className: 'well-label', owner, lines: [{ text: t.name, scale: 0.85 }], placement: 'point', avoid, opacity: dimOf(t.phase) });
       }
     }
     if (showZones) {

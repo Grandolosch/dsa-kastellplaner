@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useStore, isSelected } from '../state/store';
-import { buildingCost, paymentState } from '../rules/costs';
+import { buildingCostP, paymentState } from '../rules/costs';
 import { paidClass } from './PaidCell';
 import { formatD, formatNum } from './format';
 import { categoryColor, categoryLabel } from './colors';
@@ -89,7 +89,7 @@ export function Sidebar() {
             >
               <span className="swatch" style={{ background: categoryColor(b.category) }} />
               <span className="ci-name">{b.name}</span>
-              <span className="ci-cost">{formatD(buildingCost(b, p.rules, p.variants).totalD)}</span>
+              <span className="ci-cost">{formatD(buildingCostP(b, p).totalD)}</span>
             </button>
           </li>
         ))}
@@ -181,6 +181,17 @@ export function Sidebar() {
           </button>
           <button
             onClick={() => {
+              const id = newId('turret');
+              update((d) => void d.infrastructure.turrets.push({ id, name: `Türmchen ${d.infrastructure.turrets.length + 1}`, ...center, material: 'Stein', phase: firstPhase, status: 'geplant' }));
+              select({ kind: 'turret', id });
+            }}
+            title="1,5 × 1,5 Schritt, drei Stockwerke (R&S S. 184)"
+            data-testid="add-turret"
+          >
+            + Türmchen
+          </button>
+          <button
+            onClick={() => {
               const id = newId('paving');
               update((d) => void d.infrastructure.paving.push({ id, name: `Pflaster ${d.infrastructure.paving.length + 1}`, ...around(10, 10), width: 10, depth: 10, phase: firstPhase, status: 'geplant' }));
               select({ kind: 'paving', id });
@@ -205,6 +216,17 @@ export function Sidebar() {
             }}
           >
             + Kanalstrecke
+          </button>
+          <button
+            onClick={() => {
+              const id = newId('sewer');
+              update((d) => void d.infrastructure.sewerSegments.push({ id, name: `Geheimgang ${d.infrastructure.sewerSegments.filter((x) => x.kind === 'Geheimgang').length + 1}`, points: [{ x: center.x, y: center.y }, { x: center.x + 30, y: center.y }], ground: 'normal', phase: firstPhase, status: 'geplant', kind: 'Geheimgang' }));
+              select({ kind: 'sewer', id });
+            }}
+            title="Unterirdischer Gang, 1 Schritt breit, 2 hoch (R&S S. 185)"
+            data-testid="add-secret"
+          >
+            + Geheimgang
           </button>
           <button
             onClick={() => {

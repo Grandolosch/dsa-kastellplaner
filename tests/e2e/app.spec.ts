@@ -349,3 +349,52 @@ test('Messwerkzeug misst Entfernungen', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('measure-panel')).toHaveCount(0);
 });
+
+test('R&S: Regelwerk umschalten, Grundherr, Türmchen, Tor-Arten', async ({ page }) => {
+  await fresh(page);
+  // Türmchen aus Stein: 1.600 S = 160 D
+  await page.getByTestId('add-turret').click();
+  await expect(page.getByTestId('turret-editor')).toBeVisible();
+  await expect(page.getByTestId('header-total')).toHaveText('34.992,00 D');
+  await page.getByTestId('turret-material').selectOption('Holz');
+  await expect(page.getByTestId('header-total')).toHaveText('34.882,00 D');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
+
+  // Grundherr halbiert die Baukosten, ohne Grundherr wieder Ausgangswert
+  await page.getByRole('button', { name: 'Grundstück & Umfriedung' }).first().click();
+  await page.getByTestId('lordship').selectOption('grundherr');
+  await expect(page.getByTestId('header-total')).not.toHaveText('34.832,00 D');
+  await page.getByTestId('lordship').selectOption('keine');
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
+
+  // Breites Tor: +50 D Torpreis, Öffnung 6 statt 3 Schritt (−3 Schritt Palisade à 4 D); Zugbrücke +150 D
+  await page.locator('[data-testid^="gate-link-"]').first().click();
+  await page.getByTestId('gate-kind').selectOption('Breites Tor');
+  await expect(page.getByTestId('header-total')).toHaveText('34.870,00 D');
+  await page.getByTestId('gate-drawbridge').check();
+  await expect(page.getByTestId('header-total')).toHaveText('35.020,00 D');
+
+  // Regelwerk R&S: Quelle wechselt, eigene Wehrbau-Preise erscheinen
+  await page.getByTestId('tab-regeln').click();
+  await page.getByTestId('rule-book').selectOption('rus');
+  await expect(page.getByTestId('rule-book-source')).toContainText('Quelle: Ritterburgen');
+  await expect(page.getByTestId('rule-extended.fortifiedMaterialsS.Steinbau.ground')).toHaveValue('160');
+});
+
+test('R&S: Platzbedarf und Personal', async ({ page }) => {
+  await fresh(page);
+  await page.getByTestId('tab-bevoelkerung').click();
+  await page.getByTestId('space-nobles').fill('12');
+  await page.getByTestId('space-nobles').press('Tab');
+  await page.getByTestId('space-horses').fill('16');
+  await page.getByTestId('space-horses').press('Tab');
+  await expect(page.getByTestId('space-need')).toBeVisible();
+  const txt = await page.getByTestId('space-need-total').textContent();
+  expect(txt).toMatch(/Rechtschritt|RS|m²/);
+
+  await page.getByTestId('tab-vermietung').click();
+  await page.getByTestId('staff-add').click();
+  await expect(page.getByTestId('staff-total')).toHaveText('60,00 D');
+});

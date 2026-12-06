@@ -269,6 +269,7 @@ export function setObjectPhaseStatus(p: Project, id: string, field: 'phase' | 's
     p.buildings,
     inf.gates,
     inf.wells,
+    inf.turrets,
     inf.paving,
     inf.courtyardWalls,
     inf.sewerSegments,
@@ -310,7 +311,7 @@ function phaseHolders(p: Project, withTemplates = true): { get: () => string | u
   const out: { get: () => string | undefined; set: (v: string) => void }[] = [];
   const add = (o: { phase?: string }) => out.push({ get: () => o.phase, set: (v) => void (o.phase = v) });
   if (withTemplates) for (const t of p.templates) add(t);
-  for (const o of [...p.buildings, ...inf.gates, ...inf.wells, ...inf.paving, ...inf.courtyardWalls, ...inf.sewerSegments, ...p.parcels, ...p.roads]) add(o);
+  for (const o of [...p.buildings, ...inf.gates, ...inf.wells, ...inf.turrets, ...inf.paving, ...inf.courtyardWalls, ...inf.sewerSegments, ...p.parcels, ...p.roads]) add(o);
   add(inf.enclosure);
   add(p.site);
   out.push({ get: () => inf.extrasPhase, set: (v) => void (inf.extrasPhase = v) });

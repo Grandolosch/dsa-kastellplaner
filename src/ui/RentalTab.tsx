@@ -5,7 +5,17 @@ import { rectArea } from '../geometry/geometry';
 import { formatD, formatNum } from './format';
 import { useSort } from './sortable';
 import { GotoButton } from './GotoButton';
-import { DEFAULT_LEASE_RATE, DEFAULT_RENT_RATE } from '../domain/types';
+import { DEFAULT_LEASE_RATE, DEFAULT_RENT_RATE, SALARY_ROLES, type SalaryRole, type StaffEntry } from '../domain/types';
+import { ext } from '../rules/source';
+import { newId } from '../domain/defaults';
+import { NumberField, SelectField, TextField } from './controls';
+import type { Project } from '../domain/types';
+
+/** Jahressold eines Personaleintrags in S (eigener Wert oder Regelwert R&S S. 186) */
+export function staffSalaryS(p: Project, e: StaffEntry): number {
+  if (typeof e.salaryS === 'number') return e.salaryS;
+  return e.role === 'eigene' ? 0 : ext(p.rules).salariesS[e.role] ?? 0;
+}
 
 interface RentRow {
   kind: 'building' | 'zone';
@@ -167,9 +177,78 @@ export function RentalTab() {
           </table>
         </div>
       )}
+      <StaffSection incomeD={inc.annualD} />
       <p className="muted small">
-        Mieten und Pachten sind eigene Planungsannahmen (keine DSA-Regel) und werden nie mit den Baukosten verrechnet.
+        Mieten und Pachten sind Planungsannahmen und werden nie mit den Baukosten verrechnet. Richtwert laut R&S S. 180:
+        Jahresmiete etwa 1/20 des Kaufwerts (= Vorschlag 5 %), ausgewürfelt Kaufwert / (2W6+13); üblich sind eine
+        Jahresmiete Kaution und ein Jahr Vorauszahlung.
         Abgewählte Gebäude und Zonen auf nicht erworbenem Grund zählen nicht zur Summe bzw. sind markiert.
+      </p>
+    </div>
+  );
+}
+
+
+/** Laufende Kosten: Personal mit Jahresbesoldung (R&S S. 186) */
+function StaffSection({ incomeD }: { incomeD: number }) {
+  const { project: p, update } = useStore();
+  const staff = p.staff ?? [];
+  const set = (id: string, key: string, f: (e: StaffEntry) => void) =>
+    update((d) => { const e = d.staff?.find((x) => x.id === id); if (e) f(e as StaffEntry); }, `staff:${id}:${key}`);
+  const totalS = staff.reduce((a, e) => a + staffSalaryS(p, e) * (e.count || 0), 0);
+  const totalD = totalS / (p.rules.silverPerDucat || 10);
+  return (
+    <div className="staff" data-testid="staff">
+      <h4>Personal und Besoldung (laufende Kosten, R&S S. 186)</h4>
+      {staff.length > 0 && (
+        <table className="grid">
+          <thead>
+            <tr><th>Amt</th><th>Bezeichnung</th><th className="num">Anzahl</th><th className="num">Sold S/Jahr</th><th className="num">Summe/Jahr</th><th /></tr>
+          </thead>
+          <tbody>
+            {staff.map((e) => (
+              <tr key={e.id}>
+                <td>
+                  <SelectField
+                    label=""
+                    value={e.role}
+                    options={[...SALARY_ROLES.map((r) => ({ value: r, label: `${r} (${ext(p.rules).salariesS[r]} S)` })), { value: 'eigene', label: 'eigenes Amt' }]}
+                    onChange={(v: SalaryRole | 'eigene') => set(e.id, 'role', (x) => { x.role = v; x.salaryS = undefined; if (v !== 'eigene') x.label = v; })}
+                  />
+                </td>
+                <td><TextField label="" value={e.label} onChange={(v) => set(e.id, 'label', (x) => void (x.label = v))} /></td>
+                <td className="num"><NumberField label="" min={0} integer value={e.count} onChange={(v) => set(e.id, 'count', (x) => void (x.count = v))} testId={`staff-count-${e.id}`} /></td>
+                <td className="num">
+                  <NumberField label="" min={0} value={staffSalaryS(p, e)} onChange={(v) => set(e.id, 'sal', (x) => void (x.salaryS = x.role !== 'eigene' && v === ext(p.rules).salariesS[x.role] ? undefined : v))} title="Regelwert R&S S. 186; eigene Werte überschreiben ihn" />
+                </td>
+                <td className="num">{formatD((staffSalaryS(p, e) * (e.count || 0)) / (p.rules.silverPerDucat || 10))}</td>
+                <td><button className="icon" title="Entfernen" onClick={() => update((d) => void (d.staff = (d.staff ?? []).filter((x) => x.id !== e.id)))}>✕</button></td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr><td colSpan={4}>Besoldung gesamt</td><td className="num strong" data-testid="staff-total">{formatD(totalD)}</td><td /></tr>
+          </tfoot>
+        </table>
+      )}
+      <div className="btn-row">
+        <button
+          data-testid="staff-add"
+          onClick={() => update((d) => void (d.staff = [...(d.staff ?? []), { id: newId('staff'), role: 'Soldat', label: 'Soldat', count: 1 }]))}
+        >
+          + Amt/Personal
+        </button>
+      </div>
+      {staff.length > 0 && (
+        <div className="kv">
+          <span>Erträge pro Jahr</span><span>{formatD(incomeD)}</span>
+          <span>Besoldung pro Jahr</span><span>− {formatD(totalD)}</span>
+          <span>Ergebnis pro Jahr</span><span className={incomeD - totalD >= 0 ? 'paid-text' : 'warn-text'} data-testid="staff-net">{formatD(incomeD - totalD)}</span>
+        </div>
+      )}
+      <p className="muted small">
+        Hofhaltung nach Zahl der Untertanen: bis 100 Edlenhof, über 100 Baronie, über 10.000 Grafschaft, über 100.000 Landeshof.
+        Besoldung ist ein laufender Posten und zählt nicht zu den Baukosten.
       </p>
     </div>
   );

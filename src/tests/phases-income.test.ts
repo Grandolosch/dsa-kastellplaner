@@ -70,7 +70,7 @@ describe('Erträge aus Zonen', () => {
     v2.schemaVersion = 2;
     for (const z of v2.zones) delete z.income;
     const p = loadProject(v2);
-    expect(p.schemaVersion).toBe(3);
+    expect(p.schemaVersion).toBe(4);
     expect(p.zones.every((z) => z.income.mode === 'keine' && z.income.amountD === 0)).toBe(true);
   });
 });

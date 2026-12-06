@@ -24,7 +24,7 @@ class MemStorage implements StorageLike {
 describe('Migration und Import', () => {
   it('migriert startprojekt.json (v1) auf schemaVersion 2 ohne Datenverlust', () => {
     const p = createStartProject();
-    expect(p.schemaVersion).toBe(3);
+    expect(p.schemaVersion).toBe(4);
     expect(p.templates).toHaveLength(9);
     expect(p.zones.filter((z) => z.kind === 'reserve')).toHaveLength(2);
     expect(p.zones.every((z) => !z.purchased)).toBe(true);

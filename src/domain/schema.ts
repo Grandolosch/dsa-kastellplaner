@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { GROUNDS, LAND_TYPES, MATERIALS, ORIEL_TYPES, RANKS, WINDOW_TYPES } from './types';
+import { GATE_KINDS, GROUNDS, LAND_TYPES, MATERIALS, ORIEL_TYPES, RANKS, SALARY_ROLES, WINDOW_TYPES } from './types';
 
-/** Laufzeitvalidierung für Import/Laden (schemaVersion 2). */
+/** Laufzeitvalidierung für Import/Laden (schemaVersion 4). */
 const n = z.number();
 const nn = z.number().min(0);
 const status = z.enum(['geplant', 'bestehend', 'abgewählt']);
@@ -26,6 +26,8 @@ const buildingBase = {
   rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]),
   floors: z.array(floor).min(1, 'Gebäude braucht mindestens ein Geschoss'),
   fortified: z.boolean(),
+  outbuilding: z.boolean().optional(),
+  motte: z.object({ height: nn }).optional(),
   unusual: z.boolean(),
   furnitureFactor: nn,
   fireproofRoof: z.boolean(),
@@ -77,12 +79,39 @@ const rules = z.object({
   landRangeS: z.object(Object.fromEntries(LAND_TYPES.map((l) => [l, z.tuple([nn, nn])]))),
   silverPerDucat: z.number().positive(),
   hellerPerSilver: z.number().positive(),
+  extended: z.object({
+    fortifiedMaterialsS: z.object(Object.fromEntries(MATERIALS.map((m) => [m, materialPrice.optional()]))),
+    outbuildingFactor: nn,
+    lordDiscount: z.number().min(0).max(1),
+    vassalDiscount: z.number().min(0).max(1),
+    earthworkS: nn,
+    ditchStakesS: nn,
+    holzwallS: nn,
+    holzwallChambersS: nn,
+    massiveWallS: nn,
+    massiveWallExtraHeightS: nn,
+    wideGateS: nn,
+    wideGateWidth: nn,
+    posternS: nn,
+    posternWidth: nn,
+    drawbridgeS: z.object({ normal: nn, wide: nn }),
+    portcullisS: z.object({ normal: nn, wide: nn }),
+    turretS: z.object(Object.fromEntries(ORIEL_TYPES.map((o) => [o, nn]))),
+    crenellationS: z.object({ Holz: nn, Stein: nn }),
+    hoardingS: nn,
+    secretPassageS: z.object(Object.fromEntries(GROUNDS.map((g) => [g, nn]))),
+    motteS: nn,
+    bribeFactor: nn,
+    minWildernessArea: nn,
+    space: z.object({ noble: nn, servant: nn, horse: nn, hound: nn }),
+    salariesS: z.object(Object.fromEntries(SALARY_ROLES.map((r) => [r, nn]))),
+  }),
 });
 
 export const projectSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
-  schemaVersion: z.literal(3),
+  schemaVersion: z.literal(4),
   units: z.object({ length: z.literal('Schritt'), area: z.literal('Rechtschritt') }),
   troops: z.object({ soldiers: nn, weibel: nn, captains: nn, companies: nn }),
   familyStatusKnown: z.boolean(),
@@ -129,18 +158,23 @@ export const projectSchema = z.object({
     phase: z.string().optional(),
     status: z.enum(['geplant', 'gekauft', 'bestehend']).optional(),
     citizenship: z.object({ enabled: z.boolean(), townInhabitants: nn }),
+    bribes: z.boolean().optional(),
   }),
   reserveFraction: nn,
   buildings: z.array(building),
   templates: z.array(template),
   infrastructure: z.object({
     enclosure: z.object({
-      type: z.enum(['Keine', 'Palisade', 'Wehrmauer']),
+      type: z.enum(['Keine', 'Palisade', 'Holzwall', 'Wehrmauer', 'Wehrmauer massiv']),
       additionalHeightLevels: nn,
       additionalThickness: nn,
       phase: z.string(),
       status,
       custom: z.object({ x: z.number().finite(), y: z.number().finite(), width: nn, depth: nn }).optional(),
+      chambers: z.boolean().optional(),
+      crenellation: z.enum(['keine', 'Holz', 'Stein']).optional(),
+      hoarding: z.boolean().optional(),
+      earthwork: z.object({ enabled: z.boolean(), height: nn, stakes: z.boolean(), waterLinkLength: nn }).optional(),
     }),
     gates: z.array(
       z.object({
@@ -150,7 +184,13 @@ export const projectSchema = z.object({
         width: nn,
         gatehouse: z.object({ material: orielType, floors: nn }).nullable(),
         phase: z.string(),
+        kind: z.enum(GATE_KINDS as [string, ...string[]]).optional(),
+        drawbridge: z.boolean().optional(),
+        portcullis: z.boolean().optional(),
       }),
+    ),
+    turrets: z.array(
+      z.object({ id: z.string(), name: z.string(), x: n, y: n, material: orielType, phase: z.string(), status }),
     ),
     wells: z.array(
       z.object({
@@ -178,6 +218,7 @@ export const projectSchema = z.object({
         customPriceS: nn.optional(),
         phase: z.string(),
         status,
+        kind: z.enum(['Kanal', 'Geheimgang']).optional(),
       }),
     ),
     extrasD: nn,
@@ -225,6 +266,12 @@ export const projectSchema = z.object({
   phases: z.array(z.object({ id: z.string(), name: z.string(), paidD: nn })),
   payments: z.record(z.string(), nn).optional(),
   rules,
+  ruleBook: z.enum(['ttt', 'rus']).optional(),
+  lordship: z.enum(['keine', 'grundherr', 'lehnsmann']).optional(),
+  staff: z
+    .array(z.object({ id: z.string(), role: z.enum(['eigene', ...SALARY_ROLES] as [string, ...string[]]), label: z.string(), count: nn, salaryS: nn.optional() }))
+    .optional(),
+  spacePlanning: z.object({ nobles: nn, servants: nn, soldiers: nn, horses: nn, hounds: nn }).optional(),
   variants: z.object({
     fachwerkUpper: z.enum(['text', 'table']),
     paving: z.enum(['text', 'table']),

@@ -1,23 +1,51 @@
 import { useSort } from './sortable';
 import { useStore } from '../state/store';
-import { getRuleValue, LAND_META, RULE_META, setRuleValue, SOURCE_RULES, VARIANT_INFO } from '../rules/source';
+import { getRuleValue, LAND_META, RULE_BOOKS, RULE_META, setRuleValue, sourceRules, VARIANT_INFO } from '../rules/source';
 import { NumberField, SelectField } from './controls';
 import { formatNum } from './format';
-import { LAND_TYPES, type RuleVariants } from '../domain/types';
+import { LAND_TYPES, type RuleBook, type RuleVariants } from '../domain/types';
 
 export function RulesTab() {
-  const { project: p, update } = useStore();
+  const { project: p, update, notify } = useStore();
+  const book: RuleBook = p.ruleBook ?? 'ttt';
+  const SOURCE_RULES = sourceRules(book);
+  const pageOf = (m: (typeof RULE_META)[number]) => (book === 'rus' ? (m.rus ? `R&S ${m.rus}` : `TTT ${m.page}`) : m.page !== '–' ? m.page : m.rus ? `R&S ${m.rus}` : '–');
+  const meta = RULE_META.filter((m) => !m.only || m.only === book);
+  const switchBook = (next: RuleBook) => {
+    if (next === book) return;
+    const changed = meta.some((m) => !Object.is(getRuleValue(p.rules, m.path), getRuleValue(SOURCE_RULES, m.path)));
+    if (changed && !window.confirm(`Regelwerk auf „${RULE_BOOKS[next].label}“ umstellen?\n\nAlle Regelpreise werden auf dessen Originalwerte gesetzt; eigene Änderungen an Regelpreisen gehen verloren (Rückgängig mit Strg+Z).`)) return;
+    update((d) => {
+      d.ruleBook = next === 'ttt' ? undefined : next;
+      d.rules = JSON.parse(JSON.stringify(sourceRules(next)));
+    });
+    notify?.(`Regelwerk: ${RULE_BOOKS[next].label}`);
+  };
   const rs = useSort<(typeof RULE_META)[number]>({
     label: (m) => m.label,
     unit: (m) => m.unit,
     orig: (m) => getRuleValue(SOURCE_RULES, m.path),
-    kind: (m) => (getRuleValue(p.rules, m.path) !== getRuleValue(SOURCE_RULES, m.path) ? 'Override' : m.kind),
-    page: (m) => m.page,
+    kind: (m) => (!Object.is(getRuleValue(p.rules, m.path), getRuleValue(SOURCE_RULES, m.path)) ? 'Override' : m.kind),
+    page: (m) => pageOf(m),
     note: (m) => m.note,
   });
   return (
     <div className="rules">
       <div className="rules-variants">
+        <h4>Regelwerk</h4>
+        <SelectField
+          label="Preise und Regeln nach"
+          value={book}
+          options={(Object.keys(RULE_BOOKS) as RuleBook[]).map((k) => ({ value: k, label: RULE_BOOKS[k].label }))}
+          onChange={(v) => switchBook(v)}
+          testId="rule-book"
+        />
+        <p className="muted small" data-testid="rule-book-source">
+          Quelle: {RULE_BOOKS[book].label}, {RULE_BOOKS[book].source}.
+          {book === 'rus'
+            ? ' Unterschied zu TTT: befestigte Bauweisen haben eigene Preise (Bohlenbau OG 65, Lehmbau OG 130, Steinbau EG 160 S statt Faktor × 2).'
+            : ' Befestigte Bauweisen: Grundpreis × 2. Zusätzliche Bauteile (Türmchen, Zugbrücke, Erdwall …) stammen aus R&S.'}
+        </p>
         <h4>Auslegungen und Varianten</h4>
         {(Object.keys(VARIANT_INFO) as (keyof RuleVariants)[]).map((k) => (
           <SelectField
@@ -30,8 +58,7 @@ export function RulesTab() {
           />
         ))}
         <p className="muted small">
-          Quelle: Tempel, Türme und Tavernen (DSA 3), Anhang 1, gedruckte S. 121–125. 10 S = 1 D. Intern wird in
-          Silbertalern ohne Zwischenrundung gerechnet; Anzeige auf 2 Dezimalstellen gerundet.
+          10 S = 1 D. Intern wird in Silbertalern ohne Zwischenrundung gerechnet; Anzeige auf 2 Dezimalstellen gerundet.
         </p>
         <h4>Bodenpreise ({LAND_META.unit}, {LAND_META.page})</h4>
         <table className="grid">
@@ -69,10 +96,10 @@ export function RulesTab() {
             </tr>
           </thead>
           <tbody>
-            {rs.sort(RULE_META).map((m) => {
+            {rs.sort(meta).map((m) => {
               const cur = getRuleValue(p.rules, m.path);
               const orig = getRuleValue(SOURCE_RULES, m.path);
-              const changed = cur !== orig;
+              const changed = !Object.is(cur, orig);
               return (
                 <tr key={m.path} className={changed ? 'changed' : ''}>
                   <td>{m.label}</td>
@@ -80,7 +107,7 @@ export function RulesTab() {
                   <td className="small">{m.unit}</td>
                   <td className="num muted">{formatNum(orig)}</td>
                   <td><span className={`kind kind-${m.kind}`}>{changed ? 'Override' : m.kind}</span></td>
-                  <td className="small">{m.page}</td>
+                  <td className="small">{pageOf(m)}</td>
                   <td className="small muted">{m.note}</td>
                   <td>{changed && <button className="link" onClick={() => update((d) => setRuleValue(d.rules, m.path, orig))}>zurücksetzen</button>}</td>
                 </tr>

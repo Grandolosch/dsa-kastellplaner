@@ -36,6 +36,13 @@
   --gate: #2b3a4a;
   --gatehouse: #b49a74;
   --well: #8fb3c9;
+  --turret-stone: #a9a39a;
+  --turret-wood: #b8956a;
+  --secret: #7a4f9a;
+  --wall-massive: #55524c;
+  --ditch: rgba(140, 110, 70, 0.35);
+  --moat: rgba(80, 140, 190, 0.45);
+  --motte: rgba(150, 125, 80, 0.3);
   --well-inner: #2f5d86;
   --cwall: #7d7466;
   --sewer: #4f7a8a;
@@ -338,3 +345,4 @@ tr.pay-row.open td { color: #8a4b12; }
 }
 .measure-panel .btn-row { display: flex; gap: 4px; margin-top: 2px; }
 .measure-panel button { font-size: 12px; padding: 2px 8px; }
+.warn-text { color: #b5651d; font-weight: 600; }

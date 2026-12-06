@@ -4,7 +4,8 @@ Lokale, deutschsprachige Webanwendung zur Planung einer Söldnersiedlung: maßst
 Lageplan, aus dessen Datenmodell Geometrie, Wohnraumkapazität und Kosten gemeinsam berechnet werden.
 Kein Backend, kein Login, keine Cloud, keine Telemetrie, keine externen Karten oder CDNs.
 
-Regelgrundlage: *Tempel, Türme und Tavernen* (DSA 3, 2000), Anhang 1, gedruckte S. 121–125.
+Regelgrundlage: *Tempel, Türme und Tavernen* (DSA 3, 2000), Anhang 1, gedruckte S. 121–125 (Standard).
+Umschaltbar im Register *Regelpreise* auf *Ritterburgen & Spelunken* (DSA 4.1, 2013), Anhang 1, S. 178–187.
 
 ---
 
@@ -205,29 +206,51 @@ Weitere Umsetzungsentscheidungen:
   und keine anderen Beschriftungen. Bei Platzmangel werden Gebäudenamen an Leerzeichen umbrochen,
   verkleinert oder senkrecht gedreht; reicht das nicht, stehen sie diagonal quer über dem Gebäude.
   Erst zuletzt wird mit „…“ gekürzt (Volltext als Tooltip).
+- **Regelwerk umschaltbar (TTT / R&S):** Im Register *Regelpreise* wählbar. Beim Umschalten werden alle
+  Regelpreise auf die Originalwerte des gewählten Werks gesetzt (Rückfrage, falls eigene Preise geändert wurden;
+  Strg+Z macht es rückgängig). Unterschied: In R&S haben befestigte Bauweisen eigene Preise (Bohlenbau OG 65,
+  Lehmbau OG 130, Steinbau EG 160 S) statt pauschal × 2. Mit TTT bleiben alle Kontrollwerte unverändert.
+- **Bauteile aus R&S (in beiden Regelwerken verfügbar):**
+  - Bauweisen Schüttmauern (350/450 S) und Zwergenguss (≥ 1.000 S), beide von sich aus Wehrbau.
+  - Unbefestigte Nebengebäude einer Burg: Hälfte des *befestigten* Preises (Rechenbeispiel S. 187).
+  - Motte (Fläche × Höhe × 20 S; nur Holz/Fachwerk/Lehm darauf).
+  - Umfriedung zusätzlich als Holzwall mit Schüttwerk (100 S, mit Kammern +20) und massive Wehrmauer
+    (200 S je Schritt Dicke, je weiteres Stockwerk 250); Zinnenwehr Holz/Stein (10/30 S), Schanzkleid (40 S).
+  - Erdwall und Graben (Höhe² × 10 S je Schritt Umfang, angespitzte Hölzer +2 S) und Verbindungsgraben zum Gewässer.
+  - Tor-Arten Tor / Breites Tor (1.000 S, 6 Schritt) / Mannloch (150 S, 1 Schritt), Zugbrücke (700 / 1.500 S),
+    Fallgatter (500 / 1.100 S, nur mit Torhaus).
+  - Türmchen (Holz 500, Fachwerk/Lehm 1.000, Stein 1.600 S) als eigenes Planobjekt.
+  - Geheimgang als Linienart (Erde 100, nass 300, Fels 600 S je Schritt; im Sumpf unmöglich).
+  - Bestechungen/Geschenke im Ödland in Höhe des Bodenpreises (abschaltbar).
+  - Bauherr Grundherr (alle Baukosten halbiert) oder Lehnsmann (¼ gespart).
+  - Platzbedarf (Vornehme 50, Gesinde/Soldaten 20, Pferd 15, Hund 5 Rechtschritt) im Register *Bevölkerung*
+    und Personal mit Jahresbesoldung (S. 186) im Register *Vermietung*.
+- **Auslegungen zu R&S:** Der Grundherren-/Lehnsnachlass gilt für Bau und Beiwerk, nicht für Möblierung und
+  manuelle Zuschläge (das Buchbeispiel rechnet „ohne Möbel“). Der Erdwall wird über den vollen Umfang der
+  Umfriedung gerechnet. Das Rechenbeispiel des Buchs (143.600 S, als Baron 71.800 S) ist als Test hinterlegt.
 - **Ertragswert von Zonen (Planungsannahme, keine DSA-Regel):** Jede Zone/Reserve kann einen Ertrag haben
   (z. B. Untervermietung, Pacht) – pauschal oder je Rechtschritt, pro Jahr oder pro Monat, oder als **Pacht aus
   geschätztem Bodenpreis**: Fläche × Bodenpreis (S/Rechtschritt) = Bodenwert, davon ein jährlicher Pachtsatz
   (Vorschlag 5 %, frei änderbar; der Bodenpreis des Kastellgrundstücks lässt sich per Knopf übernehmen). Erträge werden
   getrennt ausgewiesen (Kostenreiter, Übersicht, Plan-Beschriftung, XLSX-Blatt „Vermietung und Erträge“) und nie mit
   den Baukosten verrechnet; angegeben wird zusätzlich, nach wie vielen Jahren die Kosten gedeckt wären.
-  Projektschema v3; ältere Dateien (v1/v2) werden beim Laden automatisch ohne Ertrag ergänzt.
+  Projektschema v4; ältere Dateien (v1–v3) werden beim Laden automatisch migriert (ohne Ertrag, R&S-Preise ergänzt).
 
 ---
 
 ## Tests
 
-- `npm test` – 88 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
+- `npm test` – 94 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
   Resize, Drehung, Kopie, Regelvarianten, Wehrmauer, keine Umfriedung, Grundstück Dorf/Wildnis/Reserven, Keller,
   Hypokaustum, Tragregeln, Familienhaus/Anbau, Bevölkerungsszenario, Kollisionen/Grenzen, NaN/negative Werte,
-  Torüberschneidungen), Kosten je Bauphase, Zonenerträge, direkter Bodenpreis, Migration v1/v2→v3, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter
+  Torüberschneidungen), Kosten je Bauphase, Zonenerträge, direkter Bodenpreis, Migration v1/v2→v3→v4, R&S-Preise und Buchbeispiel, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter
   Einträge, Undo/Redo, CSV/SVG/XLSX-Export.
-- `npm run test:e2e` – 22 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
+- `npm run test:e2e` – 24 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
   Aktualisierung von Karte/Preis/Summen und Undo/Redo, Drag mit Fangraster, Zoom ändert keine Daten, Vorlage
   platzieren + Autosave nach Neuladen, ungültiger Import, JSON-Export/Re-Import, Umfriedung umschalten,
   Zonenertrag + Kosten nach Bauphase + neue Bauphase, Bodenpreis direkt eingeben, Pacht aus Bodenpreis,
   Sortierung der Gebäudeliste, eigener Gebäudetyp mit Vermietung und Reiter Vermietung,
-  Bearbeiten direkt in der Tabelle und Sprung zum Gebäude, Bauphase löschen (Inhalt nach „Undefiniert“, Undo), Maße der Palisade, Messwerkzeug.
+  Bearbeiten direkt in der Tabelle und Sprung zum Gebäude, Bauphase löschen (Inhalt nach „Undefiniert“, Undo), Maße der Palisade, Messwerkzeug, Regelwerk umschalten mit Grundherr/Türmchen/Tor-Arten, Platzbedarf und Personal.
 
 ---
 

@@ -2,7 +2,8 @@ import { useStore } from '../state/store';
 import type { Building, Rotation } from '../domain/types';
 import { DEFAULT_RENT_RATE } from '../domain/types';
 import { BUILDING_STATUSES, GROUNDS, MATERIALS, ORIEL_TYPES, WINDOW_TYPES } from '../domain/types';
-import { buildingCost, floorArea, sToD } from '../rules/costs';
+import { buildingCost, buildingCostP, floorArea, sToD } from '../rules/costs';
+import { ext } from '../rules/source';
 import { addAnnex, applyTemplateToInstances, deleteBuildings, deleteTemplate, duplicateBuilding, duplicateTemplate, rotateBuilding, saveAsTemplate } from '../state/operations';
 import { buildingAnnualRentD } from '../rules/income';
 import { usePlaceTemplate } from './usePlaceTemplate';
@@ -31,7 +32,9 @@ export function BuildingEditor({ b, kind = 'building' }: { b: Building; kind?: '
     }, `${isTpl ? 't' : 'b'}:${b.id}:${field}`);
   const instances = isTpl ? p.buildings.filter((x) => x.templateId === b.id) : [];
   const rentD = buildingAnnualRentD({ ...b, status: 'geplant' }, p);
-  const c = buildingCost(b, p.rules, p.variants);
+  const c = buildingCostP(b, p);
+  // Mietgrundlage: Gebäudewert ohne Ersparnis durch Frondienste
+  const cBase = buildingCost(b, p.rules, p.variants);
   const fp = footprintRect(b);
   // Alle Meldungen zu diesem Gebäude (Regeln, Kollision, Grenzen) aus dem zentralen Prüfprotokoll
   const issues = derived.issues.filter((i) => i.refId === b.id);
@@ -172,8 +175,31 @@ export function BuildingEditor({ b, kind = 'building' }: { b: Building; kind?: '
         ))}
         <button onClick={() => set((x) => void x.floors.push({ material: x.floors[x.floors.length - 1].material }), 'fadd')} data-testid="add-floor">+ Obergeschoss</button>
         <div className="grid2">
-          <CheckField label="Befestigt (×2 Rohbau)" checked={b.fortified} onChange={(v) => set((x) => void (x.fortified = v), 'fort')} title="S. 123: Kosten der Wand- und Mauerformen verdoppeln" />
+          <CheckField
+            label={p.ruleBook === 'rus' ? 'Befestigt (Wehrbau-Preise R&S)' : 'Befestigt (×2 Rohbau)'}
+            checked={b.fortified}
+            onChange={(v) => set((x) => void (x.fortified = v), 'fort')}
+            title={p.ruleBook === 'rus' ? 'R&S S. 181–182: eigene Preise je Bauweise (z. B. Steinbau 160/200 S)' : 'S. 123: Kosten der Wand- und Mauerformen verdoppeln'}
+            testId="b-fortified"
+          />
           <CheckField label="Regional unüblich (×2)" checked={b.unusual} onChange={(v) => set((x) => void (x.unusual = v), 'unus')} title="S. 123: nur wenn die Spielleitung es zulässt" />
+          <CheckField
+            label={`Unbefestigtes Nebengebäude einer Burg (${Math.round(ext(p.rules).outbuildingFactor * 100)} % des Wehrbau-Preises)`}
+            checked={!!b.outbuilding}
+            onChange={(v) => set((x) => void (x.outbuilding = v || undefined), 'outb')}
+            title="R&S S. 182: Scheunen, Ställe, Gesindehäuser innerhalb einer Burg kosten die Hälfte; fallen, sobald der Burghof erobert ist"
+            testId="b-outbuilding"
+          />
+          <CheckField
+            label="Steht auf einer Motte"
+            checked={!!b.motte}
+            onChange={(v) => set((x) => void (x.motte = v ? { height: x.motte?.height || 4 } : undefined), 'motte')}
+            title={`R&S S. 185: Fläche der Oberseite × Höhe × ${ext(p.rules).motteS} S; nur Holz-, Fachwerk- oder Lehmbauten`}
+            testId="b-motte"
+          />
+          {b.motte && (
+            <NumberField label="Höhe der Motte" unit="Schritt" min={0} value={b.motte.height} onChange={(v) => set((x) => void (x.motte = { height: v }), 'motteh')} testId="b-motte-height" />
+          )}
         </div>
       </Section>
 
@@ -268,7 +294,7 @@ export function BuildingEditor({ b, kind = 'building' }: { b: Building; kind?: '
                   min={0}
                   value={b.rental.rate ?? DEFAULT_RENT_RATE}
                   onChange={(v) => set((x) => void (x.rental!.rate = v), 'rr')}
-                  title={`Anteil der Baukosten (${formatD(c.totalD)}), der jährlich als Miete eingenommen wird`}
+                  title={`Anteil der Baukosten (${formatD(cBase.totalD)}), der jährlich als Miete eingenommen wird`}
                   testId="b-rental-rate"
                 />
               ) : (
@@ -280,7 +306,7 @@ export function BuildingEditor({ b, kind = 'building' }: { b: Building; kind?: '
               <TextField label="Mieter / Nutzung" value={b.rental.note} onChange={(v) => set((x) => void (x.rental!.note = v), 'rn')} />
             </div>
             <div className="kv">
-              {b.rental.mode === 'prozentBaupreis' && (<><span>Baupreis (Grundlage)</span><span>{formatD(c.totalD)}</span></>)}
+              {b.rental.mode === 'prozentBaupreis' && (<><span>Baupreis (Grundlage)</span><span>{formatD(cBase.totalD)}</span></>)}
               <span>Miete pro Jahr</span><span data-testid="b-rental-year">{formatD(rentD)}</span>
               <span>Miete pro Monat</span><span>{formatD(rentD / 12)}</span>
               {rentD > 0 && c.totalD > 0 && (<><span>Baukosten gedeckt nach</span><span>{formatNum(Math.round((c.totalD / rentD) * 10) / 10)} Jahren</span></>)}
@@ -303,6 +329,8 @@ export function BuildingEditor({ b, kind = 'building' }: { b: Building; kind?: '
             <Row label="Hypokaustum" s={c.heatingS} r={p.rules} />
             <Row label="Erker" s={c.orielsS} r={p.rules} />
             <Row label="Sonstiges" s={c.extrasS} r={p.rules} />
+            {c.motteS > 0 && <Row label="Motte" s={c.motteS} r={p.rules} />}
+            {c.lordshipS < 0 && <Row label={p.lordship === 'grundherr' ? 'Grundherr (Frondienste)' : 'Lehnsmann'} s={c.lordshipS} r={p.rules} />}
             <tr className="sum"><td>Summe</td><td>{formatD(c.totalD)}</td></tr>
           </tbody>
         </table>

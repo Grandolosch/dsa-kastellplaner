@@ -7,7 +7,8 @@ import { newId } from '../domain/defaults';
 import { formatArea, formatNum } from './format';
 import { findFreeSpot, instantiateTemplate, newItemPhase } from '../state/operations';
 import { footprintRect } from '../geometry/geometry';
-import { isActive } from '../rules/costs';
+import { isActive, totalFloorArea } from '../rules/costs';
+import { ext } from '../rules/source';
 
 const STANDARD_LABELS: [keyof HousingStandards, string, string][] = [
   ['soldierSingleHouse', 'Söldner Einzelhaus (optional)', 'Rechtschritt'],
@@ -172,7 +173,39 @@ export function PopulationTab() {
           ))}
         </div>
         <p className="muted small">Keine automatische Ableitung „Fläche = Personen“. Die Haushaltsgröße übersteuert den Rang; bei Platzmangel wird gewarnt statt ausgebaut.</p>
+        <SpaceNeed />
       </div>
+    </div>
+  );
+}
+
+
+/** Platzbedarf einer Burg nach Ritterburgen & Spelunken S. 180 (Richtwerte inkl. Küche, Latrinen, Rüstkammer) */
+function SpaceNeed() {
+  const { project: p, derived, update } = useStore();
+  const sp = ext(p.rules).space;
+  const plan = p.spacePlanning ?? { nobles: 0, servants: 0, soldiers: derived.population.troopsTotal, horses: 0, hounds: 0 };
+  const set = (k: keyof typeof plan) => (v: number) =>
+    update((d) => void (d.spacePlanning = { ...(d.spacePlanning ?? plan), [k]: v }), `space:${k}`);
+  const need = plan.nobles * sp.noble + (plan.servants + plan.soldiers) * sp.servant + plan.horses * sp.horse + plan.hounds * sp.hound;
+  const available = p.buildings.filter((b) => isActive(b.status)).reduce((a, b) => a + totalFloorArea(b), 0);
+  const diff = available - need;
+  return (
+    <div data-testid="space-need">
+      <h4>Platzbedarf nach R&S (S. 180)</h4>
+      <div className="grid2">
+        <NumberField label={`Vornehme (je ${sp.noble} RS)`} min={0} integer value={plan.nobles} onChange={set('nobles')} title="Burgherr, Familie, Würdenträger" testId="space-nobles" />
+        <NumberField label={`Gesinde (je ${sp.servant} RS)`} min={0} integer value={plan.servants} onChange={set('servants')} title="Knechte, Mägde, Zofen, Pagen" testId="space-servants" />
+        <NumberField label={`Soldaten/Büttel (je ${sp.servant} RS)`} min={0} integer value={plan.soldiers} onChange={set('soldiers')} title="Vorgabe: Truppenstärke" />
+        <NumberField label={`Reitpferde (je ${sp.horse} RS)`} min={0} integer value={plan.horses} onChange={set('horses')} title="inkl. Sattel, Zaumzeug, Winterfutter" testId="space-horses" />
+        <NumberField label={`Jagdhunde/-pardel (je ${sp.hound} RS)`} min={0} integer value={plan.hounds} onChange={set('hounds')} />
+      </div>
+      <div className="kv">
+        <span>Bedarf</span><span data-testid="space-need-total">{formatArea(need)}</span>
+        <span>Nutzfläche aktiver Gebäude</span><span>{formatArea(available)}</span>
+        <span>{diff >= 0 ? 'Reserve' : 'Fehlbedarf'}</span><span className={diff >= 0 ? 'paid-text' : 'warn-text'}>{formatArea(Math.abs(diff))}</span>
+      </div>
+      <p className="muted small">Richtwerte aus dem Regelwerk inklusive Versorgungs-, Arbeits- und Aufenthaltsräumen; die Wohnstandards oben sind davon unabhängige Planungsannahmen für den Vicus.</p>
     </div>
   );
 }

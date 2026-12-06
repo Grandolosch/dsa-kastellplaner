@@ -8,7 +8,7 @@
  *   und werden mit `silverPerDucat` umgerechnet. Felder mit Suffix `S` sind Silbertaler.
  */
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export type Material =
   | 'Bretterbau'
@@ -16,7 +16,9 @@ export type Material =
   | 'Fachwerk'
   | 'Lehmbau'
   | 'Steinbau'
-  | 'Edler Steinbau';
+  | 'Edler Steinbau'
+  | 'Schüttmauern'
+  | 'Zwergenguss';
 
 export const MATERIALS: Material[] = [
   'Bretterbau',
@@ -25,7 +27,11 @@ export const MATERIALS: Material[] = [
   'Lehmbau',
   'Steinbau',
   'Edler Steinbau',
+  'Schüttmauern',
+  'Zwergenguss',
 ];
+/** Bauweisen, die von sich aus Wehrbauten sind (R&S S. 182): „befestigt“ verteuert sie nicht weiter */
+export const INHERENTLY_FORTIFIED: Material[] = ['Schüttmauern', 'Zwergenguss'];
 
 export type WindowType = 'Kein Fenster' | 'Holzladen' | 'Ölpapier / Blase' | 'Butzenglas' | 'Klarglas';
 export const WINDOW_TYPES: WindowType[] = ['Kein Fenster', 'Holzladen', 'Ölpapier / Blase', 'Butzenglas', 'Klarglas'];
@@ -132,6 +138,10 @@ export interface Building {
   note: string;
   /** Vermietung (Planungsannahme, keine DSA-Regel); fehlt = nicht vermietet */
   rental?: BuildingRental;
+  /** Unbefestigtes Nebengebäude einer Burg (R&S S. 182): halber Preis */
+  outbuilding?: boolean;
+  /** Steht auf einer Motte (R&S S. 185): Höhe des Hügels in Schritt */
+  motte?: { height: number };
 }
 
 /**
@@ -150,7 +160,17 @@ export interface BuildingRental {
 
 export type BuildingTemplate = Omit<Building, 'x' | 'y' | 'status'> & { status: BuildingStatus };
 
-export type EnclosureType = 'Keine' | 'Palisade' | 'Wehrmauer';
+export type EnclosureType = 'Keine' | 'Palisade' | 'Holzwall' | 'Wehrmauer' | 'Wehrmauer massiv';
+export const ENCLOSURE_TYPES: { value: EnclosureType; label: string }[] = [
+  { value: 'Keine', label: 'Keine' },
+  { value: 'Palisade', label: 'Palisade (2,5 Schritt)' },
+  { value: 'Holzwall', label: 'Holzwall mit Schüttwerk (R&S)' },
+  { value: 'Wehrmauer', label: 'Wehrmauer aus Schüttwerk' },
+  { value: 'Wehrmauer massiv', label: 'Wehrmauer, massiv (R&S)' },
+];
+export type GateKind = 'Tor' | 'Breites Tor' | 'Mannloch';
+export const GATE_KINDS: GateKind[] = ['Tor', 'Breites Tor', 'Mannloch'];
+export type Crenellation = 'keine' | 'Holz' | 'Stein';
 export type Side = 'north' | 'south' | 'west' | 'east';
 export const SIDES: Side[] = ['north', 'east', 'south', 'west'];
 
@@ -168,6 +188,12 @@ export interface Gate {
   width: number;
   gatehouse: Gatehouse | null;
   phase: string;
+  /** Art der Öffnung; fehlt = Tor */
+  kind?: GateKind;
+  /** Zugbrücke (nicht beim Mannloch) */
+  drawbridge?: boolean;
+  /** Fallgatter (setzt ein Torhaus voraus) */
+  portcullis?: boolean;
 }
 
 export interface Well {
@@ -183,6 +209,17 @@ export interface Well {
   status: BuildingStatus;
 }
 
+/** Türmchen (R&S S. 184): ca. 1,5 × 1,5 Schritt, drei Stockwerke, Festpreis je Material */
+export interface Turret {
+  id: string;
+  name: string;
+  /** Mittelpunkt in Schritt */
+  x: number;
+  y: number;
+  material: OrielType;
+  phase: string;
+  status: BuildingStatus;
+}
 export interface Rect {
   x: number;
   y: number;
@@ -219,6 +256,8 @@ export interface SewerSegment {
   customPriceS?: number;
   phase: string;
   status: BuildingStatus;
+  /** Kanal (Abwasser) oder Geheimgang (R&S S. 185); fehlt = Kanal */
+  kind?: 'Kanal' | 'Geheimgang';
 }
 
 export interface Infrastructure {
@@ -232,8 +271,17 @@ export interface Infrastructure {
     status: BuildingStatus;
     /** eigene Maße (Lage und Größe in Schritt); ohne Angabe folgt die Umfriedung der Grundstücksgrenze */
     custom?: { x: number; y: number; width: number; depth: number };
+    /** Holzwall: in Kammern geteilt (+20 S je Schritt) */
+    chambers?: boolean;
+    /** Zinnenwehr auf dem Wehrgang (nur Holzwall und Wehrmauern) */
+    crenellation?: Crenellation;
+    /** Schanzkleid (nur über Steinzinnen) */
+    hoarding?: boolean;
+    /** Erdwall und Graben entlang der Umfriedung (R&S S. 183) */
+    earthwork?: Earthwork;
   };
   gates: Gate[];
+  turrets: Turret[];
   wells: Well[];
   paving: Paving[];
   courtyardWalls: CourtyardWall[];
@@ -244,6 +292,15 @@ export interface Infrastructure {
   extrasPhase?: string;
 }
 
+export interface Earthwork {
+  enabled: boolean;
+  /** Höhe des Walls = Tiefe des Grabens in Schritt */
+  height: number;
+  /** angespitzte Hölzer im Graben */
+  stakes: boolean;
+  /** Wassergraben: Länge des Verbindungsgrabens zum nächsten Gewässer in Schritt (0 = trocken) */
+  waterLinkLength: number;
+}
 export type RoadSurface = 'unbefestigt' | 'gepflastert' | 'eigener';
 export const ROAD_SURFACES: { value: RoadSurface; label: string }[] = [
   { value: 'unbefestigt', label: 'unbefestigt (kostenfrei)' },
@@ -327,6 +384,8 @@ export interface Site {
   status?: 'geplant' | 'gekauft' | 'bestehend';
   /** Bürgerrecht (S. 122): 1 Heller je Einwohner der Stadt */
   citizenship: { enabled: boolean; townInhabitants: number };
+  /** Bestechungen/Geschenke im Ödland in Höhe des Bodenpreises (R&S S. 178) */
+  bribes?: boolean;
 }
 
 export type Rank = 'soldier' | 'weibel' | 'captain' | 'civil';
@@ -402,6 +461,97 @@ export interface RulePrices {
   landRangeS: Record<LandType, [number, number]>;
   silverPerDucat: number;
   hellerPerSilver: number;
+  /** Erweiterte Preise und Regeln (v. a. Ritterburgen & Spelunken) */
+  extended: ExtendedPrices;
+}
+
+export type SalaryRole =
+  | 'Haushofmeister'
+  | 'Burgoffizier'
+  | 'Hofkaplan'
+  | 'Lehensvogt'
+  | 'Baumeister'
+  | 'Hofherold'
+  | 'Hofmagier'
+  | 'Hofmedicus'
+  | 'Hofsänger'
+  | 'Jagdmeister'
+  | 'Kammerherr'
+  | 'Küchenmeister'
+  | 'Schatzmeister'
+  | 'Siegelmeister'
+  | 'Waffenmeister'
+  | 'Schreiber'
+  | 'Diener'
+  | 'Weibel'
+  | 'Soldat';
+export const SALARY_ROLES: SalaryRole[] = [
+  'Haushofmeister', 'Burgoffizier', 'Hofkaplan', 'Lehensvogt', 'Baumeister', 'Hofherold', 'Hofmagier', 'Hofmedicus',
+  'Hofsänger', 'Jagdmeister', 'Kammerherr', 'Küchenmeister', 'Schatzmeister', 'Siegelmeister', 'Waffenmeister',
+  'Schreiber', 'Diener', 'Weibel', 'Soldat',
+];
+
+export interface ExtendedPrices {
+  /**
+   * Eigene Preise befestigter Bauweisen (R&S Tabelle S. 187). Fehlt eine Bauweise, gilt
+   * Grundpreis × Befestigungsfaktor (TTT).
+   */
+  fortifiedMaterialsS: Partial<Record<Material, { ground: number; upper: number }>>;
+  /** Unbefestigte Nebengebäude einer Burg: Anteil vom befestigten Preis */
+  outbuildingFactor: number;
+  /** Ersparnis des Grundherrn (Frondienste) bzw. eines lehnsverbundenen Adligen */
+  lordDiscount: number;
+  vassalDiscount: number;
+  /** Erdwall und Graben: S je lfd. Schritt = Höhe × Höhe × earthworkS */
+  earthworkS: number;
+  ditchStakesS: number;
+  holzwallS: number;
+  holzwallChambersS: number;
+  /** massive Wehrmauer je Schritt Dicke und Länge; weiteres Stockwerk je Schritt Dicke und Länge */
+  massiveWallS: number;
+  massiveWallExtraHeightS: number;
+  wideGateS: number;
+  wideGateWidth: number;
+  posternS: number;
+  posternWidth: number;
+  drawbridgeS: { normal: number; wide: number };
+  portcullisS: { normal: number; wide: number };
+  turretS: Record<OrielType, number>;
+  crenellationS: { Holz: number; Stein: number };
+  hoardingS: number;
+  secretPassageS: Record<Ground, number>;
+  /** Motte: S je Rechtschritt Oberseite und Schritt Höhe */
+  motteS: number;
+  /** Bestechungen im Ödland als Anteil des Bodenpreises */
+  bribeFactor: number;
+  /** Mindestfläche beim Landkauf im Ödland (1 Acker) */
+  minWildernessArea: number;
+  /** Platzbedarf in Rechtschritt je Person/Tier */
+  space: { noble: number; servant: number; horse: number; hound: number };
+  /** Jährliche Besoldung in S */
+  salariesS: Record<SalaryRole, number>;
+}
+
+export type RuleBook = 'ttt' | 'rus';
+export type Lordship = 'keine' | 'grundherr' | 'lehnsmann';
+
+/** Laufende Kosten: Personal mit Jahresbesoldung */
+export interface StaffEntry {
+  id: string;
+  role: SalaryRole | 'eigene';
+  label: string;
+  count: number;
+  /** eigener Jahressold in S; fehlt = Regelwert */
+  salaryS?: number;
+}
+
+/** Bedarf für die Platzrechnung nach R&S (S. 180) */
+export interface SpacePlanning {
+  nobles: number;
+  servants: number;
+  soldiers: number;
+  horses: number;
+  hounds: number;
 }
 
 export interface RuleVariants {
@@ -460,6 +610,14 @@ export interface Project {
   payments?: Record<string, number>;
   rules: RulePrices;
   variants: RuleVariants;
+  /** Regelwerk, aus dem die Preise stammen (fehlt = TTT) */
+  ruleBook?: RuleBook;
+  /** Bauherr ist Grundherr (−50 %) oder lehnsverbundener Adliger (−25 %), R&S S. 186 */
+  lordship?: Lordship;
+  /** Personal (jährliche Besoldung, R&S S. 186) */
+  staff?: StaffEntry[];
+  /** Platzbedarf nach R&S S. 180 */
+  spacePlanning?: SpacePlanning;
   settings: Settings;
   notes: string;
 }
