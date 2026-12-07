@@ -582,7 +582,11 @@ export interface Settings {
   showDimensions: boolean;
   showReserves: boolean;
   phaseFilter: string | null;
+  /** Kartenmodus (Färbung der Gebäude); fehlt = Nutzung */
+  mapMode?: MapMode;
 }
+
+export type MapMode = 'nutzung' | 'bauweise' | 'befestigung' | 'geschosse' | 'phase' | 'status' | 'kosten';
 
 export interface Project {
   id: string;

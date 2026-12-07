@@ -398,3 +398,22 @@ test('R&S: Platzbedarf und Personal', async ({ page }) => {
   await page.getByTestId('staff-add').click();
   await expect(page.getByTestId('staff-total')).toHaveText('60,00 D');
 });
+
+test('Kartenmodi: Bauweise, Befestigung, Legende, bleibt gespeichert, Summen unverändert', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
+  const legend = page.getByTestId('map-legend');
+  await expect(legend).toBeVisible();
+  await page.getByTestId('map-mode').selectOption('bauweise');
+  await expect(legend.locator('li[data-testid^="legend-"]').first()).toBeVisible();
+  await expect(legend).toContainText(/Fachwerk|Bohlenbau|Steinbau|Lehmbau|Bretterbau/);
+  await page.getByTestId('map-mode').selectOption('befestigung');
+  await expect(legend).toContainText(/befestigt|unbefestigt/);
+  await page.getByTestId('map-mode').selectOption('kosten');
+  await expect(legend).toContainText(' D');
+  await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
+  await page.reload();
+  await expect(page.getByTestId('map-mode')).toHaveValue('kosten');
+  await page.getByTestId('map-mode').selectOption('nutzung');
+  await expect(page.getByTestId('map-mode')).toHaveValue('nutzung');
+});

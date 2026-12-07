@@ -26,6 +26,7 @@ import {
 } from './mapObjects';
 import { formatNum } from './format';
 import { categoryColor } from './colors';
+import { MAP_MODES, MATERIAL_COLORS, paintBuildings } from './mapModes';
 import { zoneAnnualIncomeD } from '../rules/income';
 import { createCanvasMeasure, intersects, layoutLabels, type Box, type LabelRequest, type PlacedLabel } from './labels';
 
@@ -62,6 +63,12 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
   const drag = useRef<Drag | null>(null);
   const fitted = useRef(false);
   const s = p.settings;
+  const mapMode = s.mapMode ?? 'nutzung';
+  const painted = useMemo(() => paintBuildings(p, mapMode), [p, mapMode]);
+  // Legende: bei „Nutzung“ eingeklappt (Farben stehen schon im Katalog), sonst offen; Klick überschreibt
+  const [legendPref, setLegendPref] = useState<{ mode: string; open: boolean } | null>(null);
+  const legendOpen = legendPref && legendPref.mode === mapMode ? legendPref.open : mapMode !== 'nutzung';
+  const setLegendOpen = (open: boolean) => setLegendPref({ mode: mapMode, open });
 
   useLayoutEffect(() => {
     const el = wrapRef.current;
@@ -511,6 +518,8 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
             selected={isSelected(selection, 'building', b.id)}
             warn={issueIds.has(b.id)}
             opacity={dim(b.phase)}
+            fill={painted.paint.get(b.id)?.fill}
+            band={painted.paint.get(b.id)?.band}
             onPointerDown={(e) => startObject(e, 'building', b.id)}
           />
         ))}
@@ -524,7 +533,7 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
           return (
             <g key={g.id} opacity={(enclosed ? 1 : 0.45) * dim(g.phase)} onPointerDown={(e) => startGate(e, g.id)} className="obj gate">
               {g.gatehouse && g.gatehouse.floors > 0 && (
-                <rect x={gh.x} y={gh.y} width={gh.width} height={gh.depth} fill="var(--gatehouse)" stroke={sel ? 'var(--sel)' : 'var(--line)'} strokeWidth={(sel ? 2.5 : 1) * px} />
+                <rect x={gh.x} y={gh.y} width={gh.width} height={gh.depth} fill={mapMode === 'bauweise' ? MATERIAL_COLORS[({ Holz: 'Bohlenbau', Fachwerk: 'Fachwerk', Lehm: 'Lehmbau', Stein: 'Steinbau' } as const)[g.gatehouse.material]] : 'var(--gatehouse)'} stroke={sel ? 'var(--sel)' : 'var(--line)'} strokeWidth={(sel ? 2.5 : 1) * px} />
               )}
               <line
                 x1={horiz ? c.x - g.width / 2 : c.x}
@@ -700,6 +709,40 @@ export function MapView({ svgRef }: { svgRef: React.MutableRefObject<SVGSVGEleme
           </svg>
         </div>
       </div>
+      <div className="map-overlay bottom-right">
+        <div className="map-legend" data-testid="map-legend">
+          <div className="legend-head">
+            <label title={MAP_MODES.find((m) => m.value === mapMode)?.hint}>
+              Kartenmodus{' '}
+              <select
+                data-testid="map-mode"
+                value={mapMode}
+                onChange={(e) => update((d) => void (d.settings.mapMode = e.target.value === 'nutzung' ? undefined : (e.target.value as typeof mapMode)))}
+              >
+                {MAP_MODES.map((m) => (
+                  <option key={m.value} value={m.value} title={m.hint}>{m.label}</option>
+                ))}
+              </select>
+            </label>
+            <button className="link" onClick={() => setLegendOpen(!legendOpen)} aria-expanded={legendOpen} title={legendOpen ? 'Legende einklappen' : 'Legende anzeigen'}>
+              {legendOpen ? '▾' : '▸'}
+            </button>
+          </div>
+          {legendOpen && (
+            <ul className="legend-list">
+              {painted.legend.map((e) => (
+                <li key={e.key} data-testid={`legend-${e.key}`}>
+                  <span className="swatch" style={{ background: e.color }} />
+                  <span>{e.label}</span>
+                  <span className="muted">{e.count}</span>
+                </li>
+              ))}
+              {painted.legend.length === 0 && <li className="muted">keine Gebäude</li>}
+              {mapMode === 'bauweise' && [...painted.paint.values()].some((x) => x.band) && <li className="muted small legend-note">Streifen oben = abweichendes Obergeschoss</li>}
+            </ul>
+          )}
+        </div>
+      </div>
       <div className="map-overlay bottom-left">
         <div className="scalebar" data-testid="scalebar">
           <div className="scalebar-bar" style={{ width: scaleBarPx }} />
@@ -843,8 +886,12 @@ function BuildingShape({
   selected,
   warn,
   opacity,
+  fill,
+  band,
   onPointerDown,
 }: {
+  fill?: string;
+  band?: string;
   b: Building;
   px: number;
   fontSize: number;
@@ -856,7 +903,7 @@ function BuildingShape({
   const r = footprintRect(b);
   const deselected = b.status === 'abgewählt';
   const existing = b.status === 'bestehend';
-  const color = categoryColor(b.category);
+  const color = fill ?? categoryColor(b.category);
   // Eingangsseite als Markierung: unrotiert Süden; Rotation dreht im Uhrzeigersinn
   const doorSide = ({ 0: 's', 90: 'w', 180: 'n', 270: 'e' } as const)[b.rotation];
   const door = {
@@ -885,6 +932,9 @@ function BuildingShape({
         strokeWidth={(selected ? 2.5 : warn ? 2 : 1) * px}
         strokeDasharray={deselected ? `${4 * px} ${3 * px}` : b.parentId ? `${2 * px} ${1.5 * px}` : undefined}
       />
+      {band && !deselected && (
+        <rect x={r.x} y={r.y} width={r.width} height={Math.min(r.depth / 3, Math.max(r.depth / 5, 4 * px))} fill={band} stroke="var(--line)" strokeWidth={px * 0.6} pointerEvents="none" data-testid={`band-${b.id}`} />
+      )}
       {existing && (
         <rect x={r.x + 3 * px} y={r.y + 3 * px} width={Math.max(0, r.width - 6 * px)} height={Math.max(0, r.depth - 6 * px)} fill="none" stroke="var(--line)" strokeWidth={px} pointerEvents="none" />
       )}

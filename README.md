@@ -206,6 +206,11 @@ Weitere Umsetzungsentscheidungen:
   und keine anderen Beschriftungen. Bei Platzmangel werden Gebäudenamen an Leerzeichen umbrochen,
   verkleinert oder senkrecht gedreht; reicht das nicht, stehen sie diagonal quer über dem Gebäude.
   Erst zuletzt wird mit „…“ gekürzt (Volltext als Tooltip).
+- **Kartenmodi:** Unten rechts im Plan (und im Menü *Ansicht*) lassen sich die Gebäude einfärben nach
+  Nutzung (Standard), Bauweise (EG-Material; abweichende Obergeschosse als Streifen oben, Torhäuser nach
+  Material), Befestigung (befestigt / Wehrbauweise / Nebengebäude / unbefestigt), Geschossen, Bauphase, Status
+  oder Kosten (fünf gleich breite Stufen). Eine Legende mit Anzahl erklärt die Farben. Der Modus wird im Projekt
+  gespeichert und auch im SVG-/PNG-Export samt Legende verwendet. Er ändert nur die Darstellung, keine Daten.
 - **Regelwerk umschaltbar (TTT / R&S):** Im Register *Regelpreise* wählbar. Beim Umschalten werden alle
   Regelpreise auf die Originalwerte des gewählten Werks gesetzt (Rückfrage, falls eigene Preise geändert wurden;
   Strg+Z macht es rückgängig). Unterschied: In R&S haben befestigte Bauweisen eigene Preise (Bohlenbau OG 65,
@@ -240,17 +245,17 @@ Weitere Umsetzungsentscheidungen:
 
 ## Tests
 
-- `npm test` – 94 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
+- `npm test` – 98 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
   Resize, Drehung, Kopie, Regelvarianten, Wehrmauer, keine Umfriedung, Grundstück Dorf/Wildnis/Reserven, Keller,
   Hypokaustum, Tragregeln, Familienhaus/Anbau, Bevölkerungsszenario, Kollisionen/Grenzen, NaN/negative Werte,
   Torüberschneidungen), Kosten je Bauphase, Zonenerträge, direkter Bodenpreis, Migration v1/v2→v3→v4, R&S-Preise und Buchbeispiel, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter
   Einträge, Undo/Redo, CSV/SVG/XLSX-Export.
-- `npm run test:e2e` – 24 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
+- `npm run test:e2e` – 25 Playwright-Browsertests: Startsummen, Auswahl Plan↔Tabelle, Resize mit sofortiger
   Aktualisierung von Karte/Preis/Summen und Undo/Redo, Drag mit Fangraster, Zoom ändert keine Daten, Vorlage
   platzieren + Autosave nach Neuladen, ungültiger Import, JSON-Export/Re-Import, Umfriedung umschalten,
   Zonenertrag + Kosten nach Bauphase + neue Bauphase, Bodenpreis direkt eingeben, Pacht aus Bodenpreis,
   Sortierung der Gebäudeliste, eigener Gebäudetyp mit Vermietung und Reiter Vermietung,
-  Bearbeiten direkt in der Tabelle und Sprung zum Gebäude, Bauphase löschen (Inhalt nach „Undefiniert“, Undo), Maße der Palisade, Messwerkzeug, Regelwerk umschalten mit Grundherr/Türmchen/Tor-Arten, Platzbedarf und Personal.
+  Bearbeiten direkt in der Tabelle und Sprung zum Gebäude, Bauphase löschen (Inhalt nach „Undefiniert“, Undo), Maße der Palisade, Messwerkzeug, Regelwerk umschalten mit Grundherr/Türmchen/Tor-Arten, Platzbedarf und Personal, Kartenmodi mit Legende.
 
 ---
 

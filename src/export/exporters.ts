@@ -6,6 +6,7 @@ import { populationSummary } from '../population/population';
 import { projectIssues } from '../rules/checks';
 import { buildingAnnualRentD, incomeSummary, zoneAnnualIncomeD, zoneLandValueD } from '../rules/income';
 import { DEFAULT_LEASE_RATE, DEFAULT_RENT_RATE } from '../domain/types';
+import { MAP_MODES, paintBuildings } from '../ui/mapModes';
 
 const formatPct = (x: number) => `${Math.round(x * 1000) / 10} %`;
 
@@ -63,7 +64,10 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 /** Eigenständiges SVG in Weltkoordinaten (viewBox in Schritt) mit Maßstabsleiste und Nordpfeil. */
 export function renderPlanSvg(p: Project, opt: SvgOptions): { svg: string; widthSteps: number; heightSteps: number } {
   const margin = 8;
-  const legend = 14;
+  // Kartenmodus: Gebäudefarben wie im Plan; „Nutzung“ behält die neutrale Druckfärbung nach Status
+  const mode = p.settings.mapMode ?? 'nutzung';
+  const painted = mode !== 'nutzung' ? paintBuildings(p, mode) : null;
+  const legend = painted ? 20 : 14;
   let maxY = p.site.depth;
   let maxX = p.site.width;
   if (opt.includeReserves) {
@@ -135,8 +139,10 @@ export function renderPlanSvg(p: Project, opt: SvgOptions): { svg: string; width
   for (const b of p.buildings) {
     const r = footprintRect(b);
     const dash = b.status === 'abgewählt' ? ' stroke-dasharray="1 0.6"' : '';
-    const fill = b.status === 'abgewählt' ? 'none' : b.status === 'bestehend' ? '#9fb3c8' : '#cdd8e4';
+    const pb = painted?.paint.get(b.id);
+    const fill = b.status === 'abgewählt' ? 'none' : pb ? pb.fill : b.status === 'bestehend' ? '#9fb3c8' : '#cdd8e4';
     parts.push(`<rect x="${r.x}" y="${r.y}" width="${r.width}" height="${r.depth}" fill="${fill}" stroke="#2b3a4a" stroke-width="0.2"${dash}/>`);
+    if (pb?.band && b.status !== 'abgewählt') parts.push(`<rect x="${r.x}" y="${r.y}" width="${r.width}" height="${Math.min(r.depth / 3, Math.max(r.depth / 5, 1))}" fill="${pb.band}" stroke="#2b3a4a" stroke-width="0.12"/>`);
     if (opt.labels) {
       const vertical = r.depth > r.width * 1.4;
       const cx = r.x + r.width / 2;
@@ -157,6 +163,17 @@ export function renderPlanSvg(p: Project, opt: SvgOptions): { svg: string; width
   parts.push(`<text x="0" y="${by + 3.2}" font-size="${f}">0</text><text x="${barLen}" y="${by + 3.2}" font-size="${f}" text-anchor="middle">${barLen} Schritt</text></g>`);
   const scaleText = opt.mode === 'print' ? `Maßstab 1:${opt.scaleDenominator} (1 Schritt ≈ 1 m)` : 'Vorschau – nicht maßstäblich gedruckt';
   parts.push(`<text x="${barLen + 8}" y="${by + 1}" font-size="${f}" fill="#444">${esc(p.name)} · ${scaleText}</text>`);
+  if (painted) {
+    // Legende des Kartenmodus unter der Maßstabsleiste
+    let lx = 0;
+    const ly = by + 6;
+    parts.push(`<text x="0" y="${ly + 1.2}" font-size="${f}" fill="#444">${esc(MAP_MODES.find((m) => m.value === mode)?.label ?? mode)}:</text>`);
+    lx = 12;
+    for (const e of painted.legend) {
+      parts.push(`<rect x="${lx}" y="${ly}" width="1.6" height="1.6" fill="${e.color}" stroke="#2b3a4a" stroke-width="0.1"/><text x="${lx + 2.2}" y="${ly + 1.3}" font-size="${f}" fill="#333">${esc(e.label)}</text>`);
+      lx += 4 + e.label.length * f * 0.55;
+    }
+  }
   // Nordpfeil
   const nx = maxX - 2;
   parts.push(`<g transform="translate(${nx} ${by - 2})"><polygon points="0,0 2,5 0,4 -2,5" fill="#222"/><text x="0" y="8" font-size="${f}" text-anchor="middle">N</text></g>`);

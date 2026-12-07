@@ -7,6 +7,7 @@ import { saveProject } from '../state/storage';
 import { buildingsCsv, buildXlsx, costLinesCsv, projectToJson, renderPlanSvg } from '../export/exporters';
 import { downloadBlob, downloadText, safeFilename, svgToPng } from '../export/download';
 import { CheckField, NumberField, SelectField } from './controls';
+import { MAP_MODES } from './mapModes';
 import { useCreatePhase } from './PhaseSelect';
 
 export function Header() {
@@ -126,6 +127,7 @@ export function Header() {
             <CheckField label="Namen anzeigen" checked={p.settings.showLabels} onChange={(v) => update((d) => void (d.settings.showLabels = v))} />
             <CheckField label="Maße der Auswahl" checked={p.settings.showDimensions} onChange={(v) => update((d) => void (d.settings.showDimensions = v))} />
             <CheckField label="Zonen & Reserven" checked={p.settings.showReserves} onChange={(v) => update((d) => void (d.settings.showReserves = v))} />
+            <SelectField label="Kartenmodus" value={p.settings.mapMode ?? 'nutzung'} options={MAP_MODES.map((m) => ({ value: m.value, label: m.label }))} onChange={(v) => update((d) => void (d.settings.mapMode = v === 'nutzung' ? undefined : v))} />
           </div>
         )}
       </div>
