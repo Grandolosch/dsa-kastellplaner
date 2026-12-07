@@ -287,7 +287,7 @@ export const projectSchema = z.object({
     showDimensions: z.boolean(),
     showReserves: z.boolean(),
     phaseFilter: z.string().nullable(),
-    mapMode: z.enum(['nutzung', 'bauweise', 'befestigung', 'geschosse', 'phase', 'status', 'kosten']).optional(),
+    mapMode: z.enum(['nutzung', 'bauweise', 'befestigung', 'geschosse', 'phase', 'status', 'dach', 'kosten']).optional(),
   }),
   notes: z.string(),
 });

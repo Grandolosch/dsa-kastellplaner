@@ -208,8 +208,8 @@ Weitere Umsetzungsentscheidungen:
   Erst zuletzt wird mit „…“ gekürzt (Volltext als Tooltip).
 - **Kartenmodi:** Unten rechts im Plan (und im Menü *Ansicht*) lassen sich die Gebäude einfärben nach
   Nutzung (Standard), Bauweise (EG-Material; abweichende Obergeschosse als Streifen oben, Torhäuser nach
-  Material), Befestigung (befestigt / Wehrbauweise / Nebengebäude / unbefestigt), Geschossen, Bauphase, Status
-  oder Kosten (fünf gleich breite Stufen). Eine Legende mit Anzahl erklärt die Farben. Der Modus wird im Projekt
+  Material), Befestigung (befestigt / Wehrbauweise / Nebengebäude / unbefestigt), Geschossen, Bauphase, Status,
+  Dach (feuerfest/einfach, mit Dachfläche) oder Kosten (fünf gleich breite Stufen). Eine Legende mit Anzahl erklärt die Farben. Der Modus wird im Projekt
   gespeichert und auch im SVG-/PNG-Export samt Legende verwendet. Er ändert nur die Darstellung, keine Daten.
 - **Regelwerk umschaltbar (TTT / R&S):** Im Register *Regelpreise* wählbar. Beim Umschalten werden alle
   Regelpreise auf die Originalwerte des gewählten Werks gesetzt (Rückfrage, falls eigene Preise geändert wurden;
@@ -245,7 +245,7 @@ Weitere Umsetzungsentscheidungen:
 
 ## Tests
 
-- `npm test` – 98 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
+- `npm test` – 99 Unit-/Integrationstests: alle Kontrollwerte aus Abschnitt 8 und 11 (Startprojekt, Baracke,
   Resize, Drehung, Kopie, Regelvarianten, Wehrmauer, keine Umfriedung, Grundstück Dorf/Wildnis/Reserven, Keller,
   Hypokaustum, Tragregeln, Familienhaus/Anbau, Bevölkerungsszenario, Kollisionen/Grenzen, NaN/negative Werte,
   Torüberschneidungen), Kosten je Bauphase, Zonenerträge, direkter Bodenpreis, Migration v1/v2→v3→v4, R&S-Preise und Buchbeispiel, Import-Ablehnung, JSON-Roundtrip, Persistenz inkl. Sicherung defekter

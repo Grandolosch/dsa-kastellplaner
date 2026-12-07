@@ -50,3 +50,18 @@ describe('Kartenmodi', () => {
     expect(renderPlanSvg(p, opt).svg).toBe(before);
   });
 });
+
+describe('Kartenmodus Dach', () => {
+  it('trennt feuerfeste und einfache Dächer und nennt die Dachfläche', () => {
+    const p = createStartProject();
+    p.buildings.forEach((b) => (b.fireproofRoof = false));
+    const b = p.buildings[0];
+    b.fireproofRoof = true;
+    const { paint, legend } = paintBuildings(p, 'dach');
+    expect(paint.get(b.id)!.key).toBe('feuerfest');
+    expect(paint.get(p.buildings[1].id)!.key).toBe('einfach');
+    expect(legend.map((e) => e.key)).toEqual(['feuerfest', 'einfach']);
+    expect(legend[0].count).toBe(1);
+    expect(legend[0].label).toMatch(/feuerfest.* RS$/);
+  });
+});

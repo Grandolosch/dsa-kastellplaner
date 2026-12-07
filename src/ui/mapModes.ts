@@ -1,7 +1,7 @@
 import { INHERENTLY_FORTIFIED, MATERIALS, type Building, type MapMode, type Material, type Project } from '../domain/types';
-import { buildingCostP } from '../rules/costs';
+import { buildingCostP, topFloorArea } from '../rules/costs';
 import { categoryColor, categoryLabel } from './colors';
-import { formatD } from './format';
+import { formatD, formatNum } from './format';
 import { UNDEFINED_PHASE } from '../domain/defaults';
 
 /** Kartenmodi: färben Gebäude nach einem Merkmal ein (nur Darstellung, ändert keine Daten). */
@@ -12,6 +12,7 @@ export const MAP_MODES: { value: MapMode; label: string; hint: string }[] = [
   { value: 'geschosse', label: 'Geschosse', hint: 'Anzahl der Geschosse (ohne Keller)' },
   { value: 'phase', label: 'Bauphase', hint: 'Farbe nach Bauphase' },
   { value: 'status', label: 'Status', hint: 'geplant, bestehend, abgewählt' },
+  { value: 'dach', label: 'Dach', hint: 'Feuerfestes Dach (Ziegel/Schiefer, Aufpreis je Rechtschritt des obersten Geschosses) oder einfaches Dach (Stroh/Schindeln); Legende mit Dachfläche' },
   { value: 'kosten', label: 'Kosten', hint: 'Baukosten je Gebäude in fünf Stufen (hell = günstig, dunkel = teuer)' },
 ];
 
@@ -40,6 +41,11 @@ const FORT_LABELS: Record<keyof typeof FORT_COLORS, string> = {
   offen: 'unbefestigt',
 };
 
+const ROOF_COLORS = { feuerfest: '#b5533c', einfach: '#e2c779' } as const;
+const ROOF_LABELS: Record<keyof typeof ROOF_COLORS, string> = {
+  feuerfest: 'feuerfest (Ziegel/Schiefer)',
+  einfach: 'einfach (Stroh/Schindeln)',
+};
 const STATUS_COLORS: Record<string, string> = { geplant: '#b9c9dc', bestehend: '#9fc58f', abgewählt: '#e0e0e0' };
 const FLOOR_COLORS = ['#dce9f5', '#a9c8e6', '#6fa1d0', '#3f77b0', '#24507f'];
 const COST_COLORS = ['#fbeed8', '#f2cf9b', '#e3a35f', '#c4703a', '#8f4520'];
@@ -77,6 +83,7 @@ export function paintBuildings(p: Project, mode: MapMode): { paint: Map<string, 
     legend.set(key, e);
   };
 
+  const roofArea = new Map<string, number>();
   let costBins: number[] = [];
   if (mode === 'kosten') {
     const costs = p.buildings.map((b) => buildingCostP(b, p).totalS);
@@ -117,6 +124,12 @@ export function paintBuildings(p: Project, mode: MapMode): { paint: Map<string, 
         add(b, ph, ph, color);
         break;
       }
+      case 'dach': {
+        const k = b.fireproofRoof ? 'feuerfest' : 'einfach';
+        add(b, k, ROOF_LABELS[k], ROOF_COLORS[k]);
+        roofArea.set(k, (roofArea.get(k) ?? 0) + topFloorArea(b));
+        break;
+      }
       case 'status':
         add(b, b.status, b.status, STATUS_COLORS[b.status] ?? '#d4d4d4');
         break;
@@ -136,6 +149,7 @@ export function paintBuildings(p: Project, mode: MapMode): { paint: Map<string, 
   }
 
   let entries = [...legend.values()];
+  if (mode === 'dach') for (const e of entries) e.label += ` – ${formatNum(roofArea.get(e.key) ?? 0)} RS`;
   // Feste Reihenfolge je Modus statt Reihenfolge des ersten Auftretens
   const orderOf: Partial<Record<MapMode, string[]>> = {
     bauweise: MATERIALS,
@@ -143,6 +157,7 @@ export function paintBuildings(p: Project, mode: MapMode): { paint: Map<string, 
     geschosse: ['1', '2', '3', '4', '5+'],
     phase: [...p.phases.map((x) => x.name), UNDEFINED_PHASE],
     status: ['geplant', 'bestehend', 'abgewählt'],
+    dach: ['feuerfest', 'einfach'],
     kosten: ['k0', 'k1', 'k2', 'k3', 'k4'],
   };
   const order = orderOf[mode];

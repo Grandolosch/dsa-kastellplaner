@@ -586,7 +586,7 @@ export interface Settings {
   mapMode?: MapMode;
 }
 
-export type MapMode = 'nutzung' | 'bauweise' | 'befestigung' | 'geschosse' | 'phase' | 'status' | 'kosten';
+export type MapMode = 'nutzung' | 'bauweise' | 'befestigung' | 'geschosse' | 'phase' | 'status' | 'dach' | 'kosten';
 
 export interface Project {
   id: string;

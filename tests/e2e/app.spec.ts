@@ -409,6 +409,9 @@ test('Kartenmodi: Bauweise, Befestigung, Legende, bleibt gespeichert, Summen unv
   await expect(legend).toContainText(/Fachwerk|Bohlenbau|Steinbau|Lehmbau|Bretterbau/);
   await page.getByTestId('map-mode').selectOption('befestigung');
   await expect(legend).toContainText(/befestigt|unbefestigt/);
+  await page.getByTestId('map-mode').selectOption('dach');
+  await expect(legend).toContainText(/feuerfest|einfach/);
+  await expect(legend).toContainText('RS');
   await page.getByTestId('map-mode').selectOption('kosten');
   await expect(legend).toContainText(' D');
   await expect(page.getByTestId('header-total')).toHaveText('34.832,00 D');
